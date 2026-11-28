@@ -1,0 +1,1983 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CVIEM Threat Monitor</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Palette rule: cool accents (a1-a4) decorate the UI; warm red/orange/yellow are
+   reserved for severity so a color always means the same thing. */
+:root, :root[data-theme="midnight"]{
+  color-scheme: dark;
+  --bg:#0a0e1a; --surface:#10172a; --surface-2:#172039; --surface-3:#212c4b;
+  --border:rgba(130,155,255,.13); --border-strong:rgba(150,175,255,.24);
+  --text:#ffffff; --text-2:#b8c1de; --muted:#8f99bb; --grid:#1c2440; --axis:#2c3656;
+  --a1:#3d8bff; --a2:#22d3ee; --a3:#8b5cf6; --a4:#e879f9;
+  --glow1:rgba(61,139,255,.18); --glow2:rgba(139,92,246,.16);
+  --tiles:brightness(.9) sepia(.55) hue-rotate(185deg) saturate(2.6);
+  --other:#34406a;
+}
+:root[data-theme="neon"]{
+  --bg:#0b0614; --surface:#140c23; --surface-2:#1d1231; --surface-3:#2a1a45;
+  --border:rgba(200,120,255,.16); --border-strong:rgba(210,140,255,.28);
+  --text-2:#cdbfe6; --muted:#a99bc9; --grid:#24173a; --axis:#352450;
+  --a1:#a855f7; --a2:#22d3ee; --a3:#f472b6; --a4:#38bdf8;
+  --glow1:rgba(168,85,247,.2); --glow2:rgba(34,211,238,.13);
+  --tiles:brightness(.85) sepia(.6) hue-rotate(225deg) saturate(2.8);
+  --other:#3f2a5e;
+}
+:root[data-theme="ocean"]{
+  --bg:#05141a; --surface:#0a1f27; --surface-2:#102a33; --surface-3:#173842;
+  --border:rgba(80,220,220,.14); --border-strong:rgba(100,230,230,.26);
+  --text-2:#b3d3d6; --muted:#8fb3b7; --grid:#12292f; --axis:#1f3d44;
+  --a1:#14b8a6; --a2:#38bdf8; --a3:#60a5fa; --a4:#a78bfa;
+  --glow1:rgba(20,184,166,.18); --glow2:rgba(56,189,248,.14);
+  --tiles:brightness(.9) sepia(.55) hue-rotate(140deg) saturate(2.4);
+  --other:#244950;
+}
+:root[data-theme="graphite"]{
+  --bg:#0d0d0d; --surface:#1a1a19; --surface-2:#222220; --surface-3:#2c2c2a;
+  --border:rgba(255,255,255,.10); --border-strong:rgba(255,255,255,.18);
+  --text-2:#c3c2b7; --muted:#a3a19a; --grid:#2c2c2a; --axis:#383835;
+  --a1:#3987e5; --a2:#1baf7a; --a3:#9085e9; --a4:#e87ba4;
+  --glow1:transparent; --glow2:transparent;
+  --tiles:none;
+  --other:#4a4945;
+}
+:root{
+  --accent:var(--a1); --accent-soft:color-mix(in srgb,var(--a1) 20%,transparent);
+  --brand:linear-gradient(90deg,var(--a1),var(--a3),var(--a4));
+  --crit:#ff4d5e; --high:#ff8a4c; --med:#ffc53d; --low:#8a94b8; --good:#22c55e;
+  --radius:12px;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;color:var(--text);min-height:100vh;
+  background:radial-gradient(1100px 600px at 0% -10%,var(--glow1),transparent 70%),
+             radial-gradient(900px 520px at 100% 0%,var(--glow2),transparent 70%),var(--bg);
+  background-attachment:fixed;
+  font:14px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+:root{--display:"Space Grotesk","Inter",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+.brand,h2,h3,.kpi .value,.score-big,.hud-rate .n,.toast .t2,.ticker-label,.brief .txt b,.queue .q1 b,.queue .q1 .num,.bar-row .v,.plain .k,.dr-sec h4,.why .p,.sev{font-family:var(--display)}
+.kpi .value{font-size:30px;font-weight:700;letter-spacing:-.01em}
+.gauge .value{font-size:22px}
+h2{font-size:14px;font-weight:600;letter-spacing:.01em}
+.brand{font-size:20px;letter-spacing:.01em}
+.mono,code,pre,textarea{font-family:var(--mono)!important}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent)}
+h2{font-size:13px;font-weight:600;margin:0;color:var(--text);letter-spacing:.01em}
+.muted{color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- header ---------- */
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 20px;
+  border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(8px);position:sticky;top:0;z-index:1000}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--brand);opacity:.9}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}
+.brand .name{background:var(--brand);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.02em}
+.brand .sub{font-weight:400;color:var(--text-2);font-size:14px}
+.brand .logo{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--brand);color:#fff;font-size:14px;
+  box-shadow:0 0 18px color-mix(in srgb,var(--a3) 55%,transparent)}
+.themes{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.themes button{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 12px 4px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);cursor:pointer;font-size:13px}
+.themes button i{width:16px;height:16px;border-radius:50%;background:var(--sw);flex:none}
+.themes button[aria-pressed="true"]{border-color:var(--a2);box-shadow:0 0 10px var(--glow-sw,transparent);color:var(--text)}
+.live{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:13px}
+.live .dot{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 0 rgba(12,163,12,.6);animation:pulse 1.6s infinite}
+.live.paused .dot{background:var(--muted);animation:none}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(12,163,12,0)}100%{box-shadow:0 0 0 0 rgba(12,163,12,0)}}
+.controls{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:6px 12px;cursor:pointer}
+.btn:hover{background:var(--surface-3)}
+.btn.primary{background:linear-gradient(90deg,var(--a1),var(--a3));border-color:transparent;color:#fff;font-weight:600;
+  box-shadow:0 4px 14px color-mix(in srgb,var(--a3) 35%,transparent)}
+.btn.primary:hover{filter:brightness(1.12)}
+.btn.danger{border-color:rgba(255,77,94,.6);color:#ffb3ba}
+.btn.danger:hover{background:rgba(255,77,94,.15)}
+.btn:disabled{opacity:.5;cursor:default}
+select,input[type=search],input[type=text],input[type=url]{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:6px 10px}
+label.inline{display:flex;align-items:center;gap:6px;color:var(--text-2);font-size:13px}
+
+/* ---------- layout ---------- */
+main{padding:16px 20px 32px;max-width:1680px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpi{--k:var(--a1);position:relative;overflow:hidden;border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--k) 16%,var(--surface)) 0%,var(--surface) 65%)}
+.kpi::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--k)}
+.kpi .value{color:var(--text)}
+.kbar{height:5px;border-radius:3px;background:color-mix(in srgb,var(--k) 15%,var(--surface-3));overflow:hidden;margin:4px 0 4px}
+.kbar i{display:block;height:100%;width:0;border-radius:3px;background:var(--k);box-shadow:0 0 8px var(--k);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.kpi .label{color:var(--text-2);font-size:12px;display:flex;align-items:center;gap:6px}
+.kpi .value{font-size:26px;font-weight:600;margin-top:2px}
+.kpi .hint{color:var(--muted);font-size:12px}
+.swatch{width:8px;height:8px;border-radius:2px;display:inline-block;flex:none}
+.grid{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(320px,1fr);gap:16px}
+.col-main,.col-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{--acc:var(--a1);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;min-width:0;
+  box-shadow:0 1px 0 color-mix(in srgb,var(--acc) 30%,transparent) inset, 0 10px 30px rgba(0,0,0,.25)}
+.card-h{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.card-h h2{display:flex;align-items:center;gap:8px}
+.card-h h2::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--acc);box-shadow:0 0 10px color-mix(in srgb,var(--acc) 70%,transparent)}
+.card-h .right{margin-left:auto;display:flex;gap:6px;align-items:center}
+@media (max-width:1100px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){main{padding:12px 16px 24px}.top{padding:10px 16px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.controls{margin-left:0}}
+
+/* ---------- map ---------- */
+#map{height:460px;position:relative;z-index:0;border-radius:10px;background:var(--bg);border:1px solid var(--border)}
+.leaflet-container{background:var(--bg);font:inherit}
+.leaflet-tile-pane{filter:var(--tiles)}
+.leaflet-control-zoom a{background:var(--surface-2)!important;color:var(--text)!important;border-color:var(--border)!important}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--surface-2);color:var(--text);border:1px solid var(--border-strong)}
+.leaflet-popup-content{margin:10px 12px;font-size:13px}
+.leaflet-control-attribution{background:color-mix(in srgb,var(--bg) 75%,transparent)!important;color:var(--muted)!important}
+.leaflet-control-attribution a{color:var(--text-2)!important}
+.map-fallback{display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted);text-align:center;padding:20px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.seg button{background:transparent;border:0;padding:5px 10px;cursor:pointer;color:var(--text-2);font-size:12px}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button.on{background:color-mix(in srgb,var(--a2) 22%,transparent);color:var(--text);box-shadow:inset 0 -2px 0 var(--a2)}
+.map-legend{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:12px;color:var(--text-2)}
+.heat-ramp{width:140px;height:10px;border-radius:5px;background:linear-gradient(90deg,#ffe9a0,#ffc53d,#ff8a4c,#ff4d5e,#e0102e,#8b0018)}
+.lg{display:inline-flex;align-items:center;gap:6px}
+.lg i{width:10px;height:10px;border-radius:50%;display:inline-block;box-shadow:0 0 0 2px var(--surface)}
+
+/* ---------- filters / table ---------- */
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.filters input[type=search]{flex:1 1 220px;min-width:0}
+.toggle{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;color:var(--text-2);font-size:13px;
+  border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--surface-2)}
+.toggle input{accent-color:var(--high)}
+.toggle.on{color:var(--text);border-color:rgba(255,138,76,.65)}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--a1) 45%,transparent);
+  border-radius:999px;padding:3px 6px 3px 10px;font-size:12px}
+.chip button{background:none;border:0;cursor:pointer;color:var(--text-2);padding:0 4px;font-size:14px;line-height:1}
+.table-wrap{overflow:auto;max-height:560px;border:1px solid var(--border);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{position:sticky;top:0;background:var(--surface-2);text-align:left;font-weight:600;color:var(--text-2);
+  font-size:12px;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap;z-index:1}
+tbody td{padding:7px 10px;border-bottom:1px solid var(--grid);white-space:nowrap}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--surface-2)}
+tbody tr.sel{background:var(--accent-soft)}
+tbody tr.new{animation:rowin .9s ease-out}
+@keyframes rowin{0%{opacity:0;transform:translateY(-6px);background:color-mix(in srgb,var(--a2) 25%,transparent)}30%{opacity:1;transform:none}100%{background:transparent}}
+td.threat{white-space:normal;min-width:180px;max-width:320px}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px}
+.sev{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--text);padding:1px 8px 1px 6px;border-radius:999px;
+  background:color-mix(in srgb,var(--c) 18%,transparent);border:1px solid color-mix(in srgb,var(--c) 50%,transparent)}
+.sev::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c);box-shadow:0 0 6px var(--c)}
+.sev.critical{--c:var(--crit)}.sev.high{--c:var(--high)}.sev.medium{--c:var(--med)}.sev.low{--c:var(--low)}
+.score{display:inline-flex;align-items:center;gap:6px}
+.score .bar{width:36px;height:4px;border-radius:2px;background:var(--surface-3);overflow:hidden}
+.score .bar i{display:block;height:100%;background:var(--c,var(--text-2));border-radius:2px}
+.tag{display:inline-block;border:1px solid var(--border);border-radius:4px;padding:0 5px;font-size:11.5px;color:var(--text-2)}
+.tag.kev{border-color:rgba(255,77,94,.6);color:#ffb3ba;background:rgba(255,77,94,.1)}
+.act{font-size:12px;color:var(--text-2)}
+.act.allowed{color:#f2a9a9;font-weight:600}
+
+/* ---------- side panels ---------- */
+.queue{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.queue li{border:1px solid var(--border);border-left:3px solid var(--c);border-radius:8px;padding:8px 10px;cursor:pointer;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--c) 16%,var(--surface-2)),var(--surface-2) 65%);transition:transform .15s}
+.queue li:hover{transform:translateX(3px)}
+.queue li:hover{border-color:var(--border-strong);border-left-color:var(--c)}
+.queue .q1{display:flex;gap:8px;align-items:baseline}
+.queue .q1 b{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.queue .q2{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:12px;color:var(--text-2);align-items:center}
+.bars{display:flex;flex-direction:column;gap:6px}
+.bar-row{display:grid;grid-template-columns:minmax(90px,150px) 1fr 46px;gap:8px;align-items:center;font-size:12.5px}
+.bar-row .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2)}
+.bar-row .trk{height:10px;background:transparent;position:relative}
+.bar-row .trk i{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0;background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 45%,transparent),var(--acc));min-width:2px;box-shadow:0 0 10px color-mix(in srgb,var(--acc) 40%,transparent)}
+.bar-row .v{text-align:right;color:var(--text)}
+.cve-row{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--grid);font-size:12.5px;cursor:pointer}
+.cve-row:last-child{border-bottom:0}
+.cve-row .nm{color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#spark{width:100%;height:96px;display:block}
+.spark-legend{display:flex;gap:14px;font-size:12px;color:var(--text-2);margin-top:6px}
+
+/* ---------- drawer ---------- */
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s;z-index:1500}
+#scrim.on{opacity:1;pointer-events:auto}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100vw);background:var(--surface);border-left:1px solid var(--border-strong);
+  transform:translateX(100%);transition:transform .22s ease;z-index:1600;overflow-y:auto;padding:18px 20px 0}
+#drawer.on{transform:none}
+.dr-head{display:flex;gap:12px;align-items:flex-start}
+.dr-head h3{margin:2px 0 0;font-size:18px;line-height:1.3}
+.eyebrow{font-size:12px;color:var(--muted)}
+.x{margin-left:auto;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;width:32px;height:32px;cursor:pointer;flex:none;font-size:16px}
+.score-row{display:flex;gap:14px;align-items:center;margin:14px 0 4px}
+.score-big{font-size:34px;font-weight:700;line-height:1;padding:8px 12px;border-radius:10px;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.dr-sec{margin-top:18px}
+.dr-sec h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:4px 12px;font-size:13px}
+.kv dt{color:var(--muted)}.kv dd{margin:0}
+.cls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:520px){.cls{grid-template-columns:1fr}}
+.cls>div{border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--surface-2);font-size:12.5px;min-width:0}
+.cls .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.cls .v{font-weight:600;margin:2px 0;word-break:break-word}
+.cls .d{color:var(--text-2)}
+.why{display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+.why .w{display:grid;grid-template-columns:1fr 90px 34px;gap:8px;align-items:center}
+.why .w .t{height:6px;background:var(--surface-3);border-radius:3px;overflow:hidden}
+.why .w .t i{display:block;height:100%;background:var(--high);border-radius:3px}
+.why .w .p{text-align:right;color:var(--text)}
+.req{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-top:8px}
+.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.steps li::marker{color:var(--muted)}
+.dr-actions{position:sticky;bottom:0;margin:20px -20px 0;display:flex;gap:8px;flex-wrap:wrap;padding:12px 20px;background:var(--surface);
+  border-top:1px solid var(--border)}
+
+/* ---------- ingest dialog ---------- */
+dialog{background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:12px;padding:0;width:min(720px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.dlg{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.dlg h3{margin:0;font-size:17px}
+.dlg textarea{width:100%;min-height:180px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;resize:vertical}
+.dlg .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.dlg .row input[type=url]{flex:1 1 260px}
+.dlg details{font-size:12.5px;color:var(--text-2)}
+.dlg pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;overflow:auto;font-size:12px}
+.status-line{font-size:12.5px;color:var(--text-2);min-height:18px}
+
+#tip{position:fixed;pointer-events:none;z-index:3000;background:var(--surface-3);border:1px solid var(--border-strong);border-radius:6px;
+  padding:5px 8px;font-size:12px;color:var(--text);opacity:0;transition:opacity .08s;max-width:260px}
+#tip.on{opacity:1}
+
+/* ---------- motion layer ---------- */
+.clock{color:var(--text-2);font-size:13px;padding-left:12px;border-left:1px solid var(--border)}
+@keyframes tkin{from{opacity:0;transform:translateX(-24px)}}
+
+.kpi{transition:border-color .3s, box-shadow .3s}
+.kpi.bump{border-color:color-mix(in srgb,var(--k) 70%,transparent);box-shadow:0 0 16px color-mix(in srgb,var(--k) 30%,transparent)}
+.kpi.bump-crit{border-color:rgba(255,77,94,.85);box-shadow:0 0 20px rgba(255,77,94,.35)}
+.kpi.gauge{display:flex;gap:10px;align-items:center}
+.gauge svg{width:76px;height:46px;flex:none}
+.gauge .g-track{fill:none;stroke:var(--surface-3);stroke-width:8;stroke-linecap:round}
+.gauge .g-val{fill:none;stroke:var(--good);stroke-width:8;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .9s ease, stroke .5s}
+.gauge .value{font-size:20px}
+
+.leaflet-arcs-pane{pointer-events:none;filter:drop-shadow(0 0 3px rgba(255,140,90,.55))}
+.ripple{position:absolute;left:-18px;top:-18px;width:36px;height:36px;border-radius:50%;border:2px solid var(--c);animation:ripple 1.1s ease-out forwards;pointer-events:none}
+.ripple.hit{left:-26px;top:-26px;width:52px;height:52px;background:color-mix(in srgb,var(--c) 25%,transparent)}
+@keyframes ripple{from{transform:scale(.15);opacity:1}to{transform:scale(1.5);opacity:0}}
+.target{position:relative;width:16px;height:16px;border-radius:50%;background:var(--a2);box-shadow:0 0 14px var(--a2);border:2px solid #fff;box-sizing:border-box}
+.target::after{content:"";position:absolute;inset:-10px;border:2px solid var(--a2);border-radius:50%;animation:ripple 2.2s ease-out infinite}
+
+#toasts{position:fixed;bottom:16px;right:16px;z-index:1700;display:flex;flex-direction:column-reverse;gap:8px;width:min(340px,calc(100vw - 32px));pointer-events:none}
+.toast{pointer-events:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-left:3px solid var(--c);border-radius:10px;padding:10px 12px;
+  box-shadow:0 8px 24px rgba(0,0,0,.45);cursor:pointer;animation:toastin .35s cubic-bezier(.2,.9,.3,1.2);position:relative;overflow:hidden}
+.toast.out{animation:toastout .3s forwards}
+.toast .t1{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--text-2)}
+.toast .t2{font-weight:600;margin:3px 0 2px}
+.toast .t3{font-size:12px;color:var(--text-2)}
+.toast .life{position:absolute;left:0;bottom:0;height:2px;background:var(--c);animation:life 6s linear forwards}
+@keyframes toastin{from{opacity:0;transform:translateX(40px)}}
+@keyframes toastout{to{opacity:0;transform:translateX(40px)}}
+@keyframes life{from{width:100%}to{width:0}}
+.bar-row .trk i{transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.btn[aria-pressed="true"]{background:var(--accent-soft);border-color:color-mix(in srgb,var(--a1) 55%,transparent)}
+/* ---------- plain-language layer ---------- */
+.brief{display:flex;gap:14px;align-items:center;background:linear-gradient(90deg,color-mix(in srgb,var(--bc,var(--good)) 16%,var(--surface)),var(--surface) 60%);
+  border:1px solid var(--border);border-left:4px solid var(--bc,var(--good));border-radius:var(--radius);padding:12px 16px;margin-bottom:16px;transition:border-color .5s}
+.brief .ico{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:17px;color:#fff;background:var(--bc,var(--good))}
+.brief .txt{flex:1;min-width:0;font-size:14px;color:var(--text-2)}
+.brief .txt b{color:var(--text)}
+.brief .btn{flex:none}
+.plain{margin-top:14px;padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--c) 10%,var(--surface-2));border:1px solid color-mix(in srgb,var(--c) 40%,transparent);font-size:14px}
+.plain .k{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin-bottom:3px}
+.help-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (max-width:640px){.help-grid{grid-template-columns:1fr}.brief{flex-wrap:wrap}}
+.help-grid>div{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--text-2)}
+.help-grid b{display:block;color:var(--text);margin-bottom:2px}
+.help-steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:13.5px}
+[data-tip].kpi .label, th[data-tip]{cursor:help}
+th[data-tip]{text-decoration:underline dotted var(--muted);text-underline-offset:3px}
+
+/* ---------- map HUD ---------- */
+.map-wrap{position:relative}
+.hud{position:absolute;z-index:500;pointer-events:none;background:color-mix(in srgb,var(--surface) 82%,transparent);border:1px solid var(--border);border-radius:8px;backdrop-filter:blur(4px)}
+.hud-rate{top:10px;right:10px;padding:8px 12px;text-align:right}
+.hud-rate .n{font-size:24px;font-weight:700;line-height:1}
+.hud-rate .l{font-size:12px;color:var(--text-2);letter-spacing:.05em}
+
+/* ---------- HCI pass: visibility, feedback, safety, accessibility ---------- */
+:focus-visible{outline:2px solid var(--a2);outline-offset:2px}
+tbody tr:focus-visible,.queue li:focus-visible,.bar-row:focus-visible,.cve-row:focus-visible{outline-offset:-2px;border-radius:6px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+kbd{font-family:var(--mono);font-size:11.5px;line-height:1.4;border:1px solid var(--border-strong);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--surface-2);color:var(--text-2)}
+.btn kbd{margin-left:6px}
+.btn.primary kbd{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.35);color:#fff}
+.viewbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;margin-bottom:16px;transition:box-shadow .4s}
+.viewbar.flash{box-shadow:0 0 0 2px color-mix(in srgb,var(--a2) 60%,transparent)}
+.viewbar input[type=search]{flex:1 1 260px;min-width:0}
+.viewbar .scope{flex-basis:100%;font-size:12.5px;color:var(--text-2);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.viewbar .scope b{color:var(--text);font-weight:600}
+.open-cue{color:var(--muted);font-size:12px;white-space:nowrap}
+tbody tr:hover .open-cue,tbody tr:focus .open-cue{color:var(--a2)}
+.bar-row:hover .lbl,.cve-row:hover .nm{color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.empty .btn{margin-top:10px}
+.dr-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+details.more{margin-top:10px;border:1px solid var(--border);border-radius:8px;background:color-mix(in srgb,var(--surface-2) 50%,transparent)}
+details.more>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:13px;font-weight:600;display:flex;gap:8px;align-items:center}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:none}
+details.more[open]>summary::before{transform:rotate(45deg)}
+details.more>summary .muted{font-weight:400;margin-left:auto;font-size:12px}
+details.more>.body{padding:2px 12px 12px}
+.dr-sec.now{margin-top:16px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:10px;padding:12px 14px;background:color-mix(in srgb,var(--c) 7%,var(--surface))}
+.dr-sec.now h4{color:var(--text)}
+.toast .undo{margin-top:8px;padding:3px 10px;font-size:12px}
+.set-grid{display:flex;flex-direction:column;gap:14px}
+.set-grid .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.set-grid select{min-width:200px}
+.set-grid .hint{font-size:12.5px;color:var(--text-2);margin-top:4px}
+.dlg h4{margin:4px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.dlg .danger-zone{border-top:1px solid var(--border);padding-top:12px}
+.shortcuts{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px;color:var(--text-2);align-items:center}
+/* toasts sit beside the open drawer so Undo is never hidden behind it */
+body:has(#drawer.on) #toasts{right:calc(min(520px,100vw) + 16px)}
+@media (max-width:900px){body:has(#drawer.on) #toasts{right:16px;bottom:76px}}
+.tabs{display:inline-flex;margin-left:auto;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.tabs button{background:transparent;border:0;padding:5px 10px;cursor:pointer;color:var(--text-2);font-size:12.5px}
+.tabs button+button{border-left:1px solid var(--border)}
+.tabs button[aria-selected="true"]{background:color-mix(in srgb,var(--a3) 22%,transparent);color:var(--text);box-shadow:inset 0 -2px 0 var(--a3)}
+.tab-note{font-size:12.5px;color:var(--muted);margin-bottom:8px}
+html.calm *,html.calm *::before,html.calm *::after{animation:none!important;transition:none!important}
+
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand"><span class="logo">&#9670;</span><span class="name">CVIEM</span><span class="sub">Threat Monitor</span></div>
+  <div class="live" id="live" role="status"><span class="dot"></span><span id="liveLabel">Live &middot; data simulasi</span><span id="waveBadge"></span></div>
+  <span class="clock num" id="clock"></span>
+  <div class="controls">
+    <button class="btn" id="toggleSim" aria-pressed="false" data-tip="Hentikan sementara feed supaya tabel tidak bergerak saat kamu membaca">Pause</button>
+    <button class="btn" id="openIngest" data-tip="Ingest log, sambungkan WebSocket (mis. Wazuh), atau kosongkan data">Sumber data</button>
+    <button class="btn" id="openSettings" data-tip="Tema, lokasi jaringan, kecepatan feed, suara, mode tenang">Pengaturan</button>
+    <button class="btn" id="openHelp" aria-keyshortcuts="?">Bantuan <kbd>?</kbd></button>
+  </div>
+</header>
+
+<main>
+  <section class="kpis" aria-label="Summary">
+    <div class="kpi gauge" style="--k:var(--a3)" data-tip="How hot things are right now: based on the share of critical and important attacks in the last 5 minutes">
+      <svg viewBox="0 0 84 50" aria-hidden="true">
+        <path class="g-track" d="M8 44 A34 34 0 0 1 76 44" pathLength="100"/>
+        <path class="g-val" id="gVal" d="M8 44 A34 34 0 0 1 76 44" pathLength="100"/>
+      </svg>
+      <div><div class="label">Threat level</div><div class="value" id="tlLabel">-</div><div class="hint" id="tlHint">last 5 min</div></div>
+    </div>
+    <div class="kpi" style="--k:var(--a1)" data-tip="Every suspicious request or connection the sensors logged in the selected window"><div class="label">Events</div><div class="value num" id="kTotal">0</div><div class="hint" id="kRate">&nbsp;</div></div>
+    <div class="kpi" style="--k:var(--crit)" data-tip="Share of all events that scored 85+: known, dangerous attacks. Look at these first."><div class="label"><span class="swatch" style="background:var(--crit)"></span>Critical</div><div class="value num" id="kCrit">0%</div><div class="kbar"><i id="kCritBar"></i></div><div class="hint" id="kCritHint">score &ge; 85</div></div>
+    <div class="kpi" style="--k:var(--a4)" data-tip="Share of attacker IPs you blocked with the Block button"><div class="label">Blocked IPs</div><div class="value num" id="kBlocked">0%</div><div class="kbar"><i id="kBlockedBar"></i></div><div class="hint" id="kBlockedHint">of attacker IPs</div></div>
+  </section>
+
+  <section class="brief" id="brief" aria-label="Ringkasan situasi"><span class="ico" id="briefIco" aria-hidden="true">!</span><div class="txt" id="briefTxt">Mengumpulkan data…</div><button class="btn primary" id="briefBtn" aria-keyshortcuts="F">Show me what to fix first <kbd>F</kbd></button></section>
+
+  <section class="viewbar" id="viewbar" aria-label="Filter tampilan">
+    <input type="search" id="q" placeholder="Cari IP, CVE, OWASP, negara, teknik…   tekan /" aria-label="Cari log" aria-keyshortcuts="/">
+    <label class="toggle on" id="impWrap" data-tip="Skor 70+ = penting (High), 85+ = Critical. Matikan untuk melihat semua event."><input type="checkbox" id="imp" checked> Important only (skor &ge; 70)</label>
+    <select id="cat" aria-label="Filter klasifikasi">
+      <option value="all">Semua klasifikasi</option>
+      <option value="cve">Ada CVE</option>
+      <option value="kev">CISA KEV saja</option>
+      <option value="owasp">Ada kategori OWASP</option>
+      <option value="net">Network / tanpa OWASP</option>
+    </select>
+    <label class="inline">Rentang waktu
+      <select id="win" aria-label="Rentang waktu">
+        <option value="300000">5 menit</option>
+        <option value="900000">15 menit</option>
+        <option value="1800000" selected>30 menit</option>
+        <option value="0">Semua</option>
+      </select>
+    </label>
+    <button class="btn" id="resetFilters" hidden>Reset filter</button>
+    <div class="scope" id="scope"><span id="scopeTxt"></span></div>
+  </section>
+
+  <section class="grid">
+    <div class="col-main">
+      <div class="card" style="--acc:var(--a2)">
+        <div class="card-h">
+          <h2>Attack origins</h2>
+          <span class="muted" style="font-size:12px" id="mapNote"></span>
+          <div class="right seg" role="group" aria-label="Map layers">
+            <button data-layer="arcs" class="on">Attack arcs</button>
+            <button data-layer="heat" class="on">Heatmap</button>
+            <button data-layer="dots" data-tip="Show a dot for each attacker IP">Source IPs</button>
+            <button data-layer="follow" data-tip="Fly the map to each new critical attack, then back">Follow criticals</button>
+          </div>
+        </div>
+        <div class="map-wrap"><div id="map"></div>
+          <div class="hud hud-rate"><div class="n num" id="hudRate">0</div><div class="l">ATTACKS / MIN</div></div>
+        </div>
+        <div class="map-legend">
+          <span class="lg"><b>Attacks from area</b></span>
+          <span class="lg"><span class="muted">few</span><span class="heat-ramp"></span><span class="muted">many</span></span>
+          <span class="lg muted">Klik hot spot untuk melihat IP penyerang</span>
+          <span class="lg" style="margin-left:auto"><span class="muted">Arc color:</span></span>
+          <span class="lg"><i style="background:var(--crit)"></i>Critical</span>
+          <span class="lg"><i style="background:var(--high)"></i>High</span>
+          <span class="lg"><i style="background:var(--med)"></i>Medium</span>
+          <span class="lg"><i style="background:var(--low)"></i>Low</span>
+        </div>
+      </div>
+
+      <div class="card" style="--acc:var(--a1)">
+        <div class="card-h">
+          <h2>Threat log</h2>
+          <span class="muted num" style="font-size:12px" id="logCount"></span>
+          <span class="muted" style="font-size:12px;margin-left:auto">Klik atau tekan Enter pada baris untuk detail &amp; mitigasi</span>
+        </div>
+        <div class="filters">
+          <select id="sort" aria-label="Urutkan log">
+            <option value="score">Sort: priority</option>
+            <option value="time">Sort: newest</option>
+          </select>
+          <span id="ipChip"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Time</th><th data-tip="0-100 urgency score. 70+ is important, 85+ is critical. Open a row to see how it was calculated.">Priority</th><th data-tip="The address the attack came from">Source IP</th><th data-tip="Country of the source IP (hover a cell for the city)">Origin</th>
+              <th>Threat</th><th data-tip="Known, catalogued software bug being targeted. KEV = criminals are actively using it.">CVE</th><th data-tip="Which of the OWASP Top 10 web-app weakness types this is">OWASP</th><th data-tip="MITRE ATT&amp;CK technique: what the attacker is trying to do">ATT&amp;CK</th><th data-tip="Blocked = stopped. Detected = seen but not stopped. Allowed = it got through.">Result</th><th><span class="sr-only">Buka detail</span></th>
+            </tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <aside class="col-side">
+      <div class="card" style="--acc:var(--a4)">
+        <div class="card-h"><h2>Priority queue</h2><span class="muted" style="font-size:12px">top unacknowledged, grouped by threat + source</span></div>
+        <ol class="queue" id="queue"></ol>
+      </div>
+      <div class="card" style="--acc:var(--a3)">
+        <div class="card-h"><h2 id="statTitle">Statistik</h2>
+          <div class="tabs" role="tablist" aria-labelledby="statTitle">
+            <button role="tab" id="tab-spark" aria-controls="pane-spark" aria-selected="true">Per menit</button>
+            <button role="tab" id="tab-cty" aria-controls="pane-cty" aria-selected="false" tabindex="-1">Negara</button>
+            <button role="tab" id="tab-owasp" aria-controls="pane-owasp" aria-selected="false" tabindex="-1">OWASP</button>
+            <button role="tab" id="tab-cve" aria-controls="pane-cve" aria-selected="false" tabindex="-1">CVE</button>
+          </div>
+        </div>
+        <div role="tabpanel" id="pane-spark" aria-labelledby="tab-spark" style="--acc:var(--a1)">
+          <div class="tab-note">Event per menit, 30 menit terakhir</div>
+          <svg id="spark" viewBox="0 0 300 96" preserveAspectRatio="none" role="img" aria-label="Event per menit"></svg>
+          <div class="spark-legend"><span class="lg"><span class="swatch" style="background:var(--high)"></span>Important</span><span class="lg"><span class="swatch" style="background:var(--other)"></span>Other</span></div>
+        </div>
+        <div role="tabpanel" id="pane-cty" aria-labelledby="tab-cty" style="--acc:var(--a2)" hidden>
+          <div class="tab-note" id="ctyNote"></div>
+          <div class="bars" id="countries"></div>
+        </div>
+        <div role="tabpanel" id="pane-owasp" aria-labelledby="tab-owasp" hidden>
+          <div class="tab-note">Kategori OWASP Top 10 (2025) dari serangan web-app. Klik bar untuk filter.</div>
+          <div class="bars" id="owasp"></div>
+        </div>
+        <div role="tabpanel" id="pane-cve" aria-labelledby="tab-cve" hidden>
+          <div class="tab-note">CVE yang terlihat, urut dari CVSS tertinggi. Klik untuk filter.</div>
+          <div id="cves"></div>
+        </div>
+      </div>
+    </aside>
+  </section>
+</main>
+
+<div id="scrim"></div>
+<aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="drTitle" aria-hidden="true"></aside>
+
+<dialog id="help">
+  <div class="dlg">
+    <h3>Cara membaca dashboard ini</h3>
+    <div class="muted" style="font-size:13px">Tiap baris di log adalah satu percobaan serangan ke jaringan kamu. CVIEM mengurutkannya, jadi kamu cukup melihat yang penting.</div>
+    <ol class="help-steps">
+      <li>Lihat <b>summary bar</b> dan <b>Threat level</b> untuk tahu seberapa serius situasinya sekarang.</li>
+      <li>Kerjakan <b>Priority queue</b> dari atas. Urutannya sudah dari yang paling berbahaya.</li>
+      <li>Klik serangan mana pun untuk membukanya, lalu ikuti langkah <b>Mitigasi - lakukan sekarang</b>.</li>
+      <li>Tekan <b>Block</b> untuk menghentikan penyerang, atau <b>Acknowledge</b> kalau sudah ditangani. Keduanya bisa dibatalkan.</li>
+    </ol>
+    <div><h4>Shortcut keyboard</h4>
+      <div class="shortcuts" style="margin-top:6px">
+        <kbd>/</kbd><span>Fokus ke kolom pencarian</span>
+        <kbd>F</kbd><span>Buka ancaman paling urgent (Show me what to fix first)</span>
+        <kbd>Enter</kbd><span>Buka baris log, item antrian, atau bar grafik yang sedang difokus</span>
+        <kbd>Esc</kbd><span>Tutup panel detail atau dialog</span>
+        <kbd>?</kbd><span>Buka bantuan ini</span>
+      </div>
+    </div>
+    <div class="help-grid">
+      <div><b>Priority score (0-100)</b>How urgent an attack is. It goes up when the bug is severe (CVSS), when criminals are actively using it (KEV), when it's a common web weakness (OWASP), when the same IP keeps trying, and when the attack got through. It goes down when it was blocked.</div>
+      <div><b>Colors</b><span class="sev critical">Critical</span> 85+ act now &nbsp; <span class="sev high">High</span> 70+ today<br><span class="sev medium">Medium</span> 45+ keep an eye on &nbsp; <span class="sev low">Low</span> background noise</div>
+      <div><b>CVE</b>The ID of a known software bug, e.g. CVE-2026-1731 (BeyondTrust remote support). <b style="display:inline">CVSS</b> rates how bad the bug is from 0 to 10.</div>
+      <div><b>KEV</b>Short for CISA's "Known Exploited Vulnerabilities" list. It means criminals are using this bug in real attacks right now. Patch these first.</div>
+      <div><b>OWASP Top 10</b>The ten most common kinds of web-application weakness, e.g. A05 Injection. This dashboard uses the latest edition, OWASP Top 10:2025. Lower numbers are more serious and widespread.</div>
+      <div><b>MITRE ATT&amp;CK</b>Describes what the attacker is trying to do, e.g. T1190 "exploit a public-facing app" or T1110 "guess passwords".</div>
+      <div><b>Result</b>Blocked = your defenses stopped it. Detected = it was seen but not stopped. <b style="display:inline;color:#f2a9a9">Allowed</b> = it got through, so check that host.</div>
+      <div><b>The map</b>The redder an area, the more attacks come from there (yellow = a few, deep red = the most). Lines fly from the attacker to your network (the glowing pin, set under "Protecting"). Click a hot spot to see its attacker IPs.</div>
+    </div>
+    <div class="row" style="justify-content:flex-end"><button class="btn primary" id="closeHelp">Mengerti</button></div>
+  </div>
+</dialog>
+
+<dialog id="ingest">
+  <div class="dlg">
+    <h3>Sumber data</h3>
+    <h4>Ingest log</h4>
+    <div class="muted" style="font-size:13px">Tempel JSON array, satu objek JSON, atau NDJSON (satu event per baris). CVE yang dikenal otomatis dilengkapi CVSS, status KEV, kategori OWASP, dan mitigasi.</div>
+    <textarea id="ingestText" spellcheck="false" placeholder='[{"ts":"2026-10-07T10:15:00Z","src_ip":"203.0.113.7","country":"NL","cve":"CVE-2026-20131","action":"blocked"}]'></textarea>
+    <div class="row">
+      <input type="file" id="ingestFile" accept=".json,.ndjson,.jsonl,.log,.txt">
+      <button class="btn" id="loadSample">Load sample</button>
+      <label class="inline"><input type="checkbox" id="pauseOnIngest" checked> Pause simulation</label>
+    </div>
+    <h4>Live stream (WebSocket, mis. bridge Wazuh)</h4>
+    <div class="row">
+      <input type="url" id="wsUrl" placeholder="ws://localhost:8080">
+      <button class="btn" id="wsBtn">Connect</button>
+    </div>
+    <div class="status-line" id="ingestStatus" role="status"></div>
+    <details>
+      <summary>Accepted fields</summary>
+      <pre>ts          ISO time or epoch ms           (default: now)
+src_ip      attacker IP                      (also: ip)
+lat, lon    coordinates                      (or country = ISO-2 code)
+city, country
+cve         e.g. CVE-2026-20131              (enriches from built-in catalog)
+cvss, kev   override score / KEV flag
+owasp       A01..A10 or "A05:2025"
+technique   MITRE ATT&amp;CK id, e.g. T1190
+name        threat / signature name
+severity    low | medium | high | critical   (used when no CVSS)
+action      blocked | detected | allowed
+method, path, port
+
+From code: window.cviem.ingest(eventOrArray)</pre>
+    </details>
+    <div class="row danger-zone">
+      <button class="btn danger" id="clearAll">Kosongkan semua event</button>
+      <span class="muted" style="font-size:12.5px">Menghapus event, blokir, dan acknowledge dari layar. Tidak bisa dibatalkan.</span>
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn" id="closeIngest">Tutup</button>
+      <button class="btn primary" id="doIngest" disabled>Ingest</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="settings" aria-labelledby="setTitle">
+  <div class="dlg">
+    <h3 id="setTitle">Pengaturan</h3>
+    <div class="set-grid">
+      <div><div class="k">Tema warna</div>
+        <div class="themes" role="group" aria-label="Tema warna">
+          <button data-theme="midnight" style="--sw:linear-gradient(135deg,#3d8bff,#8b5cf6,#e879f9);--glow-sw:#8b5cf6"><i></i>Midnight</button>
+          <button data-theme="neon" style="--sw:linear-gradient(135deg,#a855f7,#f472b6,#22d3ee);--glow-sw:#f472b6"><i></i>Neon</button>
+          <button data-theme="ocean" style="--sw:linear-gradient(135deg,#14b8a6,#38bdf8,#a78bfa);--glow-sw:#14b8a6"><i></i>Ocean</button>
+          <button data-theme="graphite" style="--sw:linear-gradient(135deg,#52514e,#c3c2b7)"><i></i>Graphite (kalem)</button>
+        </div>
+      </div>
+      <div><div class="k">Jaringan yang dilindungi</div>
+        <select id="target" aria-label="Lokasi jaringan kamu"></select>
+        <div class="hint">Titik tujuan garis serangan di peta.</div>
+      </div>
+      <div><div class="k">Kecepatan feed simulasi</div>
+        <select id="rate" aria-label="Kecepatan feed simulasi">
+          <option value="2500">Lambat</option>
+          <option value="1200" selected>Normal</option>
+          <option value="500">Cepat</option>
+        </select>
+      </div>
+      <div><div class="k">Gerakan &amp; suara</div>
+        <label class="inline"><input type="checkbox" id="calm"> Mode tenang: matikan garis serangan, kedipan, dan animasi angka</label>
+        <div class="hint">Berguna kalau shift panjang dan animasi mulai mengganggu fokus.</div>
+        <div style="margin-top:8px"><button class="btn" id="sound" aria-pressed="false">Suara alert: mati</button></div>
+      </div>
+    </div>
+    <div class="row" style="justify-content:flex-end"><button class="btn primary" id="closeSettings">Selesai</button></div>
+  </div>
+</dialog>
+
+<div id="toasts" aria-live="polite"></div>
+<div id="tip" role="tooltip"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   Reference data
+   ===================================================================== */
+// OWASP Top 10:2025 (latest edition). SSRF is now part of A01.
+const OWASP_URL = 'https://owasp.org/Top10/2025/';
+const OWASP = {
+  A01:{rank:1,name:'Broken Access Control',fix:[
+    'Deny by default; enforce authorization server-side on every request and every object.',
+    'Allow-list destinations for any server-side URL fetch and block internal ranges / cloud metadata (SSRF is part of A01 in 2025).',
+    'Log access-control failures and alert on repeated attempts from one source.']},
+  A02:{rank:2,name:'Security Misconfiguration',fix:[
+    'Use a repeatable hardened baseline for every environment.',
+    'Remove default accounts, sample apps, unused features and verbose error pages.',
+    'Automatically verify configuration drift.']},
+  A03:{rank:3,name:'Software Supply Chain Failures',fix:[
+    'Keep an inventory / SBOM of every product, component and version you run.',
+    'Patch on an SLA; anything on the CISA KEV list goes first.',
+    'Subscribe to vendor advisories and remove components you no longer use.']},
+  A04:{rank:4,name:'Cryptographic Failures',fix:[
+    'Encrypt sensitive data in transit and at rest with current algorithms.',
+    'Do not rely on a single crypto layer; isolate sensitive internal traffic on the network too.']},
+  A05:{rank:5,name:'Injection',fix:[
+    'Use parameterized queries / safe APIs; never build commands or queries from user input.',
+    'Validate input server-side against allow-lists and encode output for its context.',
+    'Run services with least privilege so a successful injection has limited reach.']},
+  A06:{rank:6,name:'Insecure Design',fix:[
+    'Threat-model risky features such as file upload.',
+    'Store uploads outside the web root and never let them execute.']},
+  A07:{rank:7,name:'Authentication Failures',fix:[
+    'Require MFA, especially for VPN, remote access and admin consoles.',
+    'Throttle failed logins and check passwords against breached-password lists.',
+    'Restrict admin and management interfaces to a dedicated management network.']},
+  A08:{rank:8,name:'Software or Data Integrity Failures',fix:[
+    'Never deserialize untrusted data with native serializers.',
+    'Verify signatures on updates and artifacts; protect CI/CD pipelines.']},
+  A09:{rank:9,name:'Security Logging and Alerting Failures',fix:[
+    'Centralise logs with enough context for forensics.','Alert on suspicious patterns and rehearse incident response.']},
+  A10:{rank:10,name:'Mishandling of Exceptional Conditions',fix:[
+    'Use a global exception handler that returns generic errors and logs details server-side.',
+    'Fail closed: an error must never skip an authorization or validation step.',
+    'Rate-limit and alert on bursts of 5xx errors from one source.']},
+};
+
+const ATTACK = {
+  T1190:'Exploit Public-Facing Application',
+  T1133:'External Remote Services',
+  T1499:'Endpoint Denial of Service',
+  T1110:'Brute Force',
+  T1595:'Active Scanning',
+  T1189:'Drive-by Compromise',
+};
+
+// 2026 CVEs from the CISA Known Exploited Vulnerabilities catalog (v2026.10.04).
+// CVSS base scores from NVD. ransomware = KEV "knownRansomwareCampaignUse: Known".
+// Signatures are descriptive only (no payloads).
+const THREATS = [
+  {key:'cisco-fmc',name:'Cisco Secure FMC deserialization RCE',cve:'CVE-2026-20131',cvss:10.0,kev:true,ransomware:true,owasp:'A08',tech:'T1190',tags:['exploit'],
+   method:'POST',path:'FMC web management interface',port:443,sig:'Serialized Java object sent to the FMC web UI',
+   desc:'Deserialization of untrusted data in the web management interface of Cisco Secure Firewall Management Center lets an unauthenticated remote attacker run Java code as root.',
+   now:['Upgrade FMC / Security Cloud Control to the fixed release in the Cisco security advisory.',
+        'Restrict the FMC web interface to a dedicated management network - it should never face the internet.',
+        'Check FMC for unknown admin accounts and unexpected processes; this bug is used by ransomware groups.'],
+   later:['Treat security-management consoles as tier-0 assets with the fastest patch SLA.']},
+  {key:'sonicwall-ssrf',name:'SonicWall SMA1000 SSRF',cve:'CVE-2026-15409',cvss:10.0,kev:true,ransomware:true,owasp:'A01',tech:'T1190',tags:['exploit'],
+   method:'GET',path:'SMA1000 appliance web endpoint',port:443,sig:'Request parameter pointing the appliance at an internal address',
+   desc:'Server-side request forgery in SonicWall SMA1000 appliances lets an unauthenticated attacker make the appliance send requests to unintended (internal) locations.',
+   now:['Upgrade SMA1000 firmware per the SonicWall PSIRT advisory.',
+        'Restrict the appliance management console to trusted admin IPs.',
+        'Look for outbound connections from the appliance to internal hosts or cloud metadata addresses.'],
+   later:['Segment remote-access appliances so they cannot reach sensitive internal services directly.']},
+  {key:'sdwan',name:'Cisco Catalyst SD-WAN authentication bypass',cve:'CVE-2026-20127',cvss:10.0,kev:true,ransomware:false,owasp:'A07',tech:'T1190',tags:['exploit'],
+   method:'POST',path:'SD-WAN Controller peering service',port:443,sig:'Crafted peering-authentication requests to Controller / Manager',
+   desc:'Broken peering authentication in Cisco Catalyst SD-WAN Controller and Manager lets an unauthenticated attacker log in as a high-privileged internal account and change the SD-WAN fabric via NETCONF.',
+   now:['Follow CISA Emergency Directive 26-03 and CISA\'s Hunt & Hardening Guidance for Cisco SD-WAN devices.',
+        'Upgrade Controller / Manager to the fixed release in the Cisco advisory.',
+        'Audit NETCONF sessions and recent configuration changes for unexpected activity.'],
+   later:['Restrict peering and management ports to known SD-WAN components only.']},
+  {key:'beyondtrust',name:'BeyondTrust RS/PRA command injection',cve:'CVE-2026-1731',cvss:9.8,kev:true,ransomware:true,owasp:'A05',tech:'T1190',tags:['exploit'],
+   method:'POST',path:'Remote Support web interface',port:443,sig:'Shell metacharacters in an unauthenticated request field',
+   desc:'OS command injection in BeyondTrust Remote Support and Privileged Remote Access lets an unauthenticated remote attacker run commands as the site user, leading to full compromise.',
+   now:['Apply the BeyondTrust patch for self-hosted RS / PRA; confirm with BeyondTrust that cloud instances are patched.',
+        'Hunt for unexpected processes started by the site user and for new admin accounts.',
+        'Rotate credentials and secrets stored in the appliance; ransomware groups use this bug.'],
+   later:['Put remote-support portals behind an IP allow-list or SSO gateway.']},
+  {key:'fortisso',name:'Fortinet FortiCloud SSO authentication bypass',cve:'CVE-2026-24858',cvss:9.8,kev:true,ransomware:false,owasp:'A07',tech:'T1190',tags:['exploit'],
+   method:'POST',path:'FortiCloud SSO admin login',port:443,sig:'SSO login from a FortiCloud account not linked to this device',
+   desc:'Authentication bypass in FortiOS, FortiManager, FortiAnalyzer and FortiProxy: an attacker with any FortiCloud account and registered device can log in to other customers\' devices when FortiCloud SSO is enabled.',
+   now:['Upgrade to the fixed releases in the Fortinet PSIRT advisory.',
+        'Until patched, disable FortiCloud SSO administrative login on affected devices.',
+        'Audit admin logins and config changes for unknown FortiCloud accounts.'],
+   later:['Restrict device management interfaces to a dedicated admin network.']},
+  {key:'vcenter',name:'VMware vCenter path traversal RCE',cve:'CVE-2026-59310',cvss:9.8,kev:true,ransomware:true,owasp:'A01',tech:'T1190',tags:['exploit'],
+   method:'GET',path:'vCenter web endpoint',port:443,sig:'Directory-traversal sequence in vCenter request path',
+   desc:'Path traversal in Broadcom VMware vCenter lets an attacker with network access to vCenter execute arbitrary code. Linked to ransomware campaigns.',
+   now:['Apply the Broadcom (VMware) security advisory fix for vCenter.',
+        'Keep vCenter off the internet; allow management only from an admin network.',
+        'Check ESXi hosts for SSH being enabled unexpectedly and for new local accounts.'],
+   later:['Keep offline, immutable backups of VMs - hypervisors are a top ransomware target.']},
+  {key:'drupal-sqli',name:'Drupal Core SQL injection',cve:'CVE-2026-9082',cvss:9.8,kev:true,ransomware:false,owasp:'A05',tech:'T1190',tags:['exploit','web'],
+   method:'POST',path:'Drupal form / API endpoint',port:443,sig:'SQL syntax smuggled through the database abstraction API',
+   desc:'SQL injection in Drupal core via specially crafted requests to the database abstraction API; can lead to privilege escalation and remote code execution.',
+   now:['Update Drupal core to the release in the Drupal security advisory.',
+        'Review the database for new administrator users or changed roles.',
+        'Keep the WAF SQL-injection rules in blocking mode for this site.'],
+   later:[]},
+  {key:'cpanel',name:'cPanel & WHM login authentication bypass',cve:'CVE-2026-41940',cvss:9.8,kev:true,ransomware:true,owasp:'A07',tech:'T1190',tags:['exploit','web'],
+   method:'POST',path:'WHM / cPanel login flow',port:2087,sig:'Login-flow request skipping the password step',
+   desc:'Authentication bypass in the cPanel & WHM and WP2 login flow lets unauthenticated remote attackers get into the control panel.',
+   now:['Update cPanel & WHM / WP2 and confirm the installed build matches the vendor advisory.',
+        'Restrict WHM / cPanel ports (2083, 2087) to admin IPs.',
+        'Review WHM access logs and API tokens for logins you cannot explain.'],
+   later:[]},
+  {key:'langflow',name:'Langflow unauthenticated code injection',cve:'CVE-2026-33017',cvss:9.8,kev:true,ransomware:false,owasp:'A05',tech:'T1190',tags:['exploit','web'],
+   method:'POST',path:'Langflow public flow build API',port:7860,sig:'Unauthenticated request to build a public flow with embedded code',
+   desc:'Code injection in Langflow (AI workflow builder) allows building public flows - and running code - without authentication.',
+   now:['Upgrade Langflow to the fixed release.',
+        'Do not expose Langflow to the internet; put it behind authentication.',
+        'Rotate API keys and credentials stored in flows (LLM provider keys, database passwords).'],
+   later:['Inventory internal AI / LLM tooling - it is a fast-growing target in 2026.']},
+  {key:'spbuilder',name:'SP Page Builder unrestricted file upload',cve:'CVE-2026-48908',cvss:9.8,kev:true,ransomware:false,owasp:'A06',tech:'T1190',tags:['exploit','web'],
+   method:'POST',path:'Joomla SP Page Builder upload handler',port:443,sig:'Unauthenticated upload of a file with a PHP extension',
+   desc:'JoomShaper SP Page Builder (Joomla) lets unauthenticated users upload arbitrary files, leading to PHP code execution.',
+   now:['Update SP Page Builder to the fixed version.',
+        'Block PHP execution in upload directories in the web-server config.',
+        'Scan the web root for recently added .php files (web shells).'],
+   later:[]},
+  {key:'panos-vpn',name:'PAN-OS GlobalProtect VPN auth bypass',cve:'CVE-2026-0257',cvss:9.1,kev:true,ransomware:true,owasp:'A07',tech:'T1133',tags:['exploit'],
+   method:'POST',path:'GlobalProtect portal / gateway',port:443,sig:'VPN session set up without a completed authentication',
+   desc:'Authentication bypass in Palo Alto Networks PAN-OS lets attackers establish an unauthorized VPN connection. Linked to ransomware campaigns.',
+   now:['Upgrade PAN-OS to the fixed version in the Palo Alto Networks advisory.',
+        'Look for GlobalProtect sessions with no matching successful login and terminate them.',
+        'Rotate credentials for any user whose VPN session looks suspicious.'],
+   later:['Require certificate + MFA for VPN access.']},
+  {key:'sharepoint',name:'SharePoint Server deserialization RCE',cve:'CVE-2026-45659',cvss:8.8,kev:true,ransomware:true,owasp:'A08',tech:'T1190',tags:['exploit','web'],
+   method:'POST',path:'SharePoint web service',port:443,sig:'Serialized .NET payload in an authenticated SharePoint request',
+   desc:'Deserialization of untrusted data in Microsoft SharePoint Server lets an authenticated attacker execute code over the network.',
+   now:['Install the Microsoft security update for your SharePoint Server version.',
+        'If compromise is suspected, rotate the ASP.NET machine keys and restart IIS after patching.',
+        'The attacker needs an account: review recently created or unusually active SharePoint accounts.'],
+   later:['Enable AMSI integration and endpoint protection on SharePoint servers.']},
+  {key:'tomcat-enc',name:'Apache Tomcat EncryptInterceptor bypass',cve:'CVE-2026-34486',cvss:7.5,kev:true,ransomware:false,owasp:'A04',tech:'T1190',tags:['exploit'],
+   method:'TCP',path:'Tomcat cluster replication channel',port:4000,sig:'Unencrypted message accepted on an EncryptInterceptor-protected channel',
+   desc:'Missing encryption of sensitive data in Apache Tomcat allows the EncryptInterceptor to be bypassed; can be chained with CVE-2025-24813.',
+   now:['Upgrade Apache Tomcat to the fixed release.',
+        'Make sure CVE-2025-24813 is also patched and the default servlet is read-only.',
+        'Keep cluster replication traffic on an isolated network, not the internet.'],
+   later:[]},
+  {key:'netscaler-dos',name:'Citrix NetScaler memory-buffer DoS',cve:'CVE-2026-88779',cvss:7.5,kev:true,ransomware:false,owasp:'A03',tech:'T1499',tags:['exploit','scan'],
+   method:'GET',path:'NetScaler Gateway / AAA virtual server',port:443,sig:'Malformed request crashing the packet engine',
+   desc:'Improper restriction of operations within a memory buffer in NetScaler ADC and Gateway can be used to cause a denial of service.',
+   now:['Upgrade NetScaler ADC / Gateway to the fixed build in Citrix\'s security bulletin.',
+        'Alert on appliance restarts or crash loops.',
+        'Collect forensic triage data before patching if the device was exposed (see the CISA KEV notes).'],
+   later:['Put remote-access gateways behind DDoS protection.']},
+  // ---- non-CVE behaviours ----
+  {key:'sqli',name:'SQL injection probe',cve:null,cvss:null,kev:false,owasp:'A05',tech:'T1190',sev:'high',tags:['web'],
+   method:'GET',path:'/products?id=…',port:443,sig:'Boolean / UNION-based SQL syntax in query parameter',
+   desc:'Automated probing of a parameter for SQL injection. No CVE - targets your own application code.',
+   now:['Check the targeted parameter in the app: confirm it uses parameterized queries.','Look for database errors returned to the client for this source.','Keep the WAF SQLi rule in blocking mode.'],
+   later:[]},
+  {key:'xss',name:'Reflected XSS attempt',cve:null,cvss:null,kev:false,owasp:'A05',tech:'T1189',sev:'medium',tags:['web'],
+   method:'GET',path:'/search?q=…',port:443,sig:'Script / event-handler markup in query string',
+   desc:'Attempt to reflect script into a page so it runs in a victim\'s browser.',
+   now:['Verify output encoding on the reflected parameter.','Deploy a Content-Security-Policy that blocks inline script.','Mark session cookies HttpOnly and SameSite.'],
+   later:[]},
+  {key:'ssrf',name:'SSRF to cloud metadata service',cve:null,cvss:null,kev:false,owasp:'A01',tech:'T1190',sev:'high',tags:['web'],
+   method:'POST',path:'/api/fetch-preview',port:443,sig:'URL parameter pointing at link-local metadata address',
+   desc:'Attempt to make the server fetch internal URLs (e.g. instance metadata) to steal cloud credentials.',
+   now:['Block 169.254.169.254 and internal ranges from the app tier.','Require IMDSv2 (token-based) on cloud instances.','Allow-list destinations for the URL-fetch feature.'],
+   later:[]},
+  {key:'deser',name:'Java deserialization gadget payload',cve:null,cvss:null,kev:false,owasp:'A08',tech:'T1190',sev:'high',tags:['web'],
+   method:'POST',path:'/invoker/readonly',port:8080,sig:'Serialized Java object stream (AC ED 00 05) in body',
+   desc:'Serialized object sent to an endpoint that may deserialize untrusted data, a common route to remote code execution.',
+   now:['Identify which component accepts serialized objects on this endpoint and disable it if unused.','Apply a deserialization filter (JEP 290) with a strict allow-list.'],
+   later:[]},
+  {key:'errfuzz',name:'Error-handling fuzzing (stack-trace leak)',cve:null,cvss:null,kev:false,owasp:'A10',tech:'T1190',sev:'medium',tags:['web','scan'],
+   method:'POST',path:'/api/*',port:443,sig:'Malformed / oversized input triggering 500 errors with stack traces',
+   desc:'Fuzzing that tries to break the app into an error state - to leak internals, or to find code that "fails open" and skips checks.',
+   now:['Confirm the app returns generic error pages (no stack traces).','Check that the failing endpoints still enforce authorization when they error.'],
+   later:[]},
+  {key:'adminbrowse',name:'Forced browsing to admin panel',cve:null,cvss:null,kev:false,owasp:'A01',tech:'T1190',sev:'medium',tags:['web','scan'],
+   method:'GET',path:'/admin/',port:443,sig:'Unauthenticated access to administrative routes',
+   desc:'Attempts to reach administrative pages directly without authentication.',
+   now:['Confirm admin routes return 401/403 without a session.','Restrict admin paths to VPN / internal IPs.'],
+   later:[]},
+  {key:'credstuff',name:'Credential stuffing on login',cve:null,cvss:null,kev:false,owasp:'A07',tech:'T1110',sev:'medium',tags:['brute'],
+   method:'POST',path:'/api/auth/login',port:443,sig:'High-rate login attempts with many distinct usernames',
+   desc:'Automated logins using username/password pairs leaked from other breaches.',
+   now:['Rate-limit and add progressive delays per IP and per account.','Challenge (CAPTCHA / bot check) after repeated failures.','Alert on any successful login from this source and force a password reset for that account.'],
+   later:[]},
+  {key:'sshbrute',name:'SSH password brute force',cve:null,cvss:null,kev:false,owasp:null,tech:'T1110',sev:'medium',tags:['brute'],
+   method:'SSH',path:'auth password',port:22,sig:'Repeated failed password authentications',
+   desc:'Dictionary attack against SSH password authentication.',
+   now:['Disable password auth; use keys only (PasswordAuthentication no).','Enable fail2ban or equivalent.','Restrict port 22 to known IPs or a bastion.'],
+   later:['Require MFA on bastion hosts.']},
+  {key:'direnum',name:'Content / directory enumeration',cve:null,cvss:null,kev:false,owasp:'A02',tech:'T1595',sev:'low',tags:['scan'],
+   method:'GET',path:'/.env, /backup.zip, /.git/config …',port:443,sig:'Burst of 404s from wordlist scanning',
+   desc:'Reconnaissance looking for exposed configuration, backups and source control files.',
+   now:['Verify none of the probed paths return 200.','Disable directory listing.','Rate-limit bursts of 404s per source.'],
+   later:[]},
+  {key:'portscan',name:'TCP port scan',cve:null,cvss:null,kev:false,owasp:null,tech:'T1595',sev:'low',tags:['scan'],
+   method:'TCP',path:'SYN sweep',port:0,sig:'SYN packets to many ports in a short window',
+   desc:'Reconnaissance of which services are exposed.',
+   now:['Confirm only intended ports are open (compare against your exposure inventory).','Default-deny inbound at the firewall.'],
+   later:['Auto-ban persistent scanners at the edge.']},
+];
+const CATALOG = Object.fromEntries(THREATS.map(t => [t.key, t]));
+const CATALOG_BY_CVE = Object.fromEntries(THREATS.filter(t => t.cve).map(t => [t.cve, t]));
+
+const CITIES = [
+  ['Beijing','China','CN',39.90,116.40,8],['Shanghai','China','CN',31.23,121.47,6],
+  ['Moscow','Russia','RU',55.75,37.62,7],['Saint Petersburg','Russia','RU',59.93,30.34,3],
+  ['Ashburn','United States','US',39.04,-77.49,6],['San Jose','United States','US',37.34,-121.89,3],['Chicago','United States','US',41.88,-87.63,2],
+  ['Amsterdam','Netherlands','NL',52.37,4.90,5],['Frankfurt','Germany','DE',50.11,8.68,4],
+  ['London','United Kingdom','GB',51.51,-0.13,2],['Paris','France','FR',48.86,2.35,2],
+  ['Bucharest','Romania','RO',44.43,26.10,3],['Kyiv','Ukraine','UA',50.45,30.52,2],
+  ['Istanbul','Turkey','TR',41.01,28.98,2],['Tehran','Iran','IR',35.69,51.39,3],
+  ['Mumbai','India','IN',19.08,72.88,4],['Singapore','Singapore','SG',1.35,103.82,3],
+  ['Jakarta','Indonesia','ID',-6.21,106.85,3],['Hanoi','Vietnam','VN',21.03,105.85,4],['Ho Chi Minh City','Vietnam','VN',10.82,106.63,2],
+  ['Seoul','South Korea','KR',37.57,126.98,3],['Tokyo','Japan','JP',35.68,139.69,2],['Hong Kong','Hong Kong','HK',22.32,114.17,3],
+  ['São Paulo','Brazil','BR',-23.55,-46.63,4],['Lagos','Nigeria','NG',6.52,3.38,2],
+  ['Johannesburg','South Africa','ZA',-26.20,28.05,1],['Sydney','Australia','AU',-33.87,151.21,1],['Mexico City','Mexico','MX',19.43,-99.13,1],
+].map(([city,country,cc,lat,lon,weight]) => ({city,country,cc,lat,lon,weight}));
+const CENTROIDS = {};
+for (const c of CITIES) if (!CENTROIDS[c.cc]) CENTROIDS[c.cc] = c;
+
+const NETS = ['Hosting / VPS','Residential ISP','Cloud provider','Mobile carrier','Tor exit node','Bulletproof hosting'];
+const SEV_BASE = {critical:65, high:50, medium:35, low:15, info:5};
+const TIER_COLOR = {critical:'#ff4d5e', high:'#ff8a4c', medium:'#ffc53d', low:'#8a94b8'};
+const IMPORTANT = 70;
+
+const TARGETS = {
+  sg:{name:'Singapore', lat:1.29, lon:103.85},
+  jkt:{name:'Jakarta', lat:-6.2, lon:106.82},
+  fra:{name:'Frankfurt', lat:50.11, lon:8.68},
+  iad:{name:'US-East (Virginia)', lat:38.95, lon:-77.45},
+  lon:{name:'London', lat:51.5, lon:-0.12},
+  tyo:{name:'Tokyo', lat:35.68, lon:139.69},
+  syd:{name:'Sydney', lat:-33.87, lon:151.21},
+  gru:{name:'São Paulo', lat:-23.55, lon:-46.63},
+};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('cviem.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('cviem.' + k, JSON.stringify(v)); } catch {} },
+};
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionOff = () => reduceMotion || state.calm;
+
+/* =====================================================================
+   Helpers
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rint = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const wpick = (a, w = x => x.weight) => { let r = Math.random()*a.reduce((s,x)=>s+w(x),0); for (const x of a) { r -= w(x); if (r <= 0) return x; } return a[a.length-1]; };
+const pad = n => String(n).padStart(2,'0');
+const hms = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const tier = s => s >= 85 ? 'critical' : s >= 70 ? 'high' : s >= 45 ? 'medium' : 'low';
+const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+
+function randIp() {
+  const bad = new Set([0,10,100,127,169,172,192,198,203,224]);
+  let a; do { a = rint(1,223); } while (bad.has(a));
+  return `${a}.${rint(0,255)}.${rint(0,255)}.${rint(1,254)}`;
+}
+
+/* =====================================================================
+   State
+   ===================================================================== */
+const MAX_EVENTS = 3000;
+const state = {
+  events: [], byId: new Map(), ips: new Map(),
+  blocked: new Set(), acked: new Set(),
+  running: true, rate: 1200, seq: 0, lastSeenId: 0, selected: null,
+  f: { q:'', important:true, cat:'all', sort:'score', ip:null, win:1800000 },
+  layers: { arcs:true, heat:true, dots:false, follow:false },
+  target: TARGETS[store.get('target', 'sg')] ? store.get('target', 'sg') : 'sg',
+  sound: false, wave: null, calm: !!store.get('calm', false),
+};
+
+/* =====================================================================
+   Event building / scoring
+   ===================================================================== */
+function normOwasp(v) {
+  if (!v) return null;
+  const m = String(v).toUpperCase().match(/A(\d{1,2})/);
+  if (!m) return null;
+  const k = 'A' + pad(+m[1]);
+  return OWASP[k] ? k : null;
+}
+function normAction(v) {
+  v = String(v || '').toLowerCase();
+  if (/allow|pass|accept|success/.test(v)) return 'allowed';
+  if (/block|deny|drop|reject/.test(v)) return 'blocked';
+  return 'detected';
+}
+function toTs(v) {
+  if (v == null || v === '') return Date.now();
+  if (typeof v === 'number') return v < 1e12 ? v*1000 : v;
+  const t = Date.parse(v); return Number.isFinite(t) ? t : Date.now();
+}
+
+function scoreEvent(ev, prior) {
+  const parts = [];
+  if (ev.cvss != null) parts.push([`CVSS ${ev.cvss.toFixed(1)} base score × 6`, ev.cvss*6]);
+  else parts.push([`Severity baseline (${ev.sev})`, SEV_BASE[ev.sev] ?? 30]);
+  if (ev.kev) parts.push(['On CISA KEV list (exploited in the wild)', 15]);
+  if (ev.ransomware) parts.push(['Used in ransomware campaigns (CISA)', 5]);
+  if (ev.owasp) { const r = OWASP[ev.owasp].rank; parts.push([`OWASP ${ev.owasp} - ranked #${r} of 10`, (11-r)*1.5]); }
+  if (prior > 0) parts.push([`Repeat source - ${prior} earlier hit${prior>1?'s':''}`, Math.min(10, prior)]);
+  if (ev.action === 'allowed') parts.push(['Request was NOT blocked', 8]);
+  else if (ev.action === 'blocked') parts.push(['Blocked at the edge', -10]);
+  const total = Math.max(0, Math.min(100, Math.round(parts.reduce((s,p)=>s+p[1],0))));
+  return { total, parts };
+}
+
+function buildEvent(r) {
+  const cveIn = r.cve ? String(r.cve).toUpperCase().trim() : null;
+  const cat = (r.threatKey && CATALOG[r.threatKey]) || (cveIn && CATALOG_BY_CVE[cveIn]) || null;
+  const ip = String(r.src_ip || r.ip || 'unknown');
+  const ev = {
+    id: ++state.seq,
+    ts: toTs(r.ts),
+    ip,
+    name: r.name || r.signature_name || cat?.name || (cveIn ? `Exploit attempt ${cveIn}` : 'Unclassified event'),
+    cve: cveIn || cat?.cve || null,
+    cvss: num(r.cvss) ?? cat?.cvss ?? null,
+    kev: r.kev != null ? !!r.kev : !!cat?.kev,
+    ransomware: r.ransomware != null ? !!r.ransomware : !!cat?.ransomware,
+    owasp: normOwasp(r.owasp) || cat?.owasp || null,
+    tech: r.technique || r.tech ? String(r.technique || r.tech).toUpperCase() : (cat?.tech || null),
+    sev: String(r.severity || cat?.sev || 'medium').toLowerCase(),
+    method: r.method || cat?.method || '',
+    path: r.path || cat?.path || '',
+    port: r.port ?? cat?.port ?? '',
+    sig: r.signature || cat?.sig || '',
+    desc: r.description || cat?.desc || '',
+    action: state.blocked.has(ip) ? 'blocked' : normAction(r.action),
+    dropped: state.blocked.has(ip),
+    cat,
+    sim: !!r._sim,
+  };
+  // geo
+  let lat = num(r.lat), lon = num(r.lon ?? r.lng);
+  const cc = r.country && String(r.country).length === 2 ? String(r.country).toUpperCase() : (r.cc || null);
+  const known = state.ips.get(ip);
+  if ((lat == null || lon == null) && known && known.lat != null) { lat = known.lat; lon = known.lon; }
+  if ((lat == null || lon == null) && cc && CENTROIDS[cc]) { lat = CENTROIDS[cc].lat + (Math.random()-.5)*2; lon = CENTROIDS[cc].lon + (Math.random()-.5)*2; }
+  ev.lat = lat; ev.lon = lon;
+  ev.cc = cc || known?.cc || null;
+  ev.country = r.country_name || (cc && CENTROIDS[cc]?.country) || (r.country && String(r.country).length > 2 ? r.country : null) || known?.country || ev.cc || 'Unknown';
+  ev.city = r.city || known?.city || '';
+  ev.net = r.net || r.asn || known?.net || '';
+
+  const prior = known ? known.count : 0;
+  const sc = scoreEvent(ev, prior);
+  ev.score = sc.total; ev.parts = sc.parts; ev.tier = tier(ev.score);
+  return ev;
+}
+
+function addEvent(ev) {
+  state.events.push(ev); state.byId.set(ev.id, ev);
+  let s = state.ips.get(ev.ip);
+  if (!s) { s = { ip:ev.ip, lat:ev.lat, lon:ev.lon, cc:ev.cc, country:ev.country, city:ev.city, net:ev.net, count:0, first:ev.ts, last:ev.ts, maxScore:0 }; state.ips.set(ev.ip, s); }
+  s.count++; s.last = Math.max(s.last, ev.ts); s.first = Math.min(s.first, ev.ts); s.maxScore = Math.max(s.maxScore, ev.score);
+  if (s.lat == null && ev.lat != null) { s.lat = ev.lat; s.lon = ev.lon; }
+  if (state.events.length > MAX_EVENTS) {
+    const old = state.events.splice(0, state.events.length - MAX_EVENTS);
+    old.forEach(o => state.byId.delete(o.id));
+  }
+}
+
+function ingest(input) {
+  const list = Array.isArray(input) ? input : [input];
+  const added = [];
+  for (const r of list) { if (r && typeof r === 'object') { const e = buildEvent(r); addEvent(e); added.push(e); } }
+  if (added.length) { live(added.slice(-15)); schedule(); }
+  return added.length;
+}
+
+/* =====================================================================
+   Simulation
+   ===================================================================== */
+const PROFILES = [
+  {tag:'scan', weight:.42}, {tag:'exploit', weight:.18}, {tag:'brute', weight:.18}, {tag:'web', weight:.22},
+];
+function makeAttacker(c = wpick(CITIES), profile = wpick(PROFILES).tag) {
+  return {
+    ip: randIp(), city:c.city, country:c.country, cc:c.cc,
+    lat: c.lat + (Math.random()-.5)*1.6, lon: c.lon + (Math.random()-.5)*1.6,
+    net: pick(NETS), weight: Math.random() < .15 ? rint(6,12) : rint(1,4), profile,
+  };
+}
+const attackers = Array.from({length:72}, () => makeAttacker());
+
+// Surges: a coordinated wave from one country that shifts the map's hot spots.
+const WAVES = [
+  {tag:'exploit', label:'Exploit campaign', mult:.45, allow:.25},
+  {tag:'brute', label:'Password-guessing wave', mult:.4, allow:.15},
+  {tag:'scan', label:'Scanning storm', mult:.3, allow:.1},
+  {tag:'web', label:'Web-app attack surge', mult:.45, allow:.2},
+];
+function updateWave(now) {
+  if (state.wave && now > state.wave.until) { state.wave = null; updateWaveBadge(); }
+  if (state.wave || Math.random() > .012) return;
+  const kind = pick(WAVES);
+  const home = wpick(CITIES);
+  const cities = CITIES.filter(c => c.cc === home.cc);
+  const crew = Array.from({length:rint(3,6)}, () => makeAttacker(pick(cities), kind.tag));
+  attackers.push(...crew);
+  if (attackers.length > 140) attackers.splice(0, attackers.length - 140);
+  state.wave = { ...kind, cc:home.cc, country:home.country, crew, until: now + rint(25,60)*1000 };
+  updateWaveBadge();
+  infoToast(`${kind.label} started`, `A burst of coordinated traffic is coming from ${home.country}. Watch the map.`);
+}
+function updateWaveBadge() {
+  const w = state.wave;
+  $('#waveBadge').innerHTML = w ? `<span class="wave-badge">SURGE · ${esc(w.label)} · ${esc(w.country)}</span>` : '';
+}
+
+function simEvent(ts, forced) {
+  const w = state.wave;
+  const inWave = !forced && w && Math.random() < .7;
+  const a = forced || (inWave ? pick(w.crew) : wpick(attackers));
+  const pool = THREATS.filter(t => t.tags.includes(inWave ? w.tag : a.profile));
+  const t = Math.random() < .88 ? pick(pool) : pick(THREATS);
+  const allow = inWave ? w.allow : .15;
+  const r = Math.random();
+  return buildEvent({
+    _sim:true, threatKey:t.key, ts, src_ip:a.ip, lat:a.lat, lon:a.lon,
+    cc:a.cc, country_name:a.country, city:a.city, net:a.net,
+    action: r < allow ? 'allowed' : r < allow + .3 ? 'detected' : 'blocked',
+  });
+}
+
+function seed() {
+  const now = Date.now();
+  const n = 260;
+  const times = Array.from({length:n}, () => now - Math.random()*30*60*1000).sort((x,y)=>x-y);
+  for (const t of times) addEvent(simEvent(t));
+  state.lastSeenId = state.seq;
+}
+
+let simTimer = null;
+function tick() {
+  if (!state.running) return;
+  const now = Date.now();
+  updateWave(now);
+  const burst = Math.random() < .06;   // short burst from one source
+  const a = burst ? wpick(attackers) : null;
+  const n = burst ? rint(4,9) : rint(1,3);
+  const fresh = [];
+  for (let i = 0; i < n; i++) { const e = simEvent(now, a); addEvent(e); fresh.push(e); }
+  live(fresh);
+  schedule();
+  simTimer = setTimeout(tick, state.rate * (state.wave ? state.wave.mult : 1) * (0.6 + Math.random()*0.8));
+}
+function setRunning(on) {
+  state.running = on;
+  clearTimeout(simTimer);
+  $('#toggleSim').textContent = on ? 'Pause' : 'Resume';
+  $('#toggleSim').setAttribute('aria-pressed', String(!on));
+  const wsLive = ws && ws.readyState === 1;
+  $('#live').classList.toggle('paused', !on && !wsLive);
+  $('#liveLabel').textContent = on ? 'Live · data simulasi' : (wsLive ? 'Live · WebSocket' : 'Feed dijeda');
+  if (on) simTimer = setTimeout(tick, 300);
+}
+
+/* =====================================================================
+   Filtering
+   ===================================================================== */
+function matchCat(e, cat) {
+  switch (cat) {
+    case 'cve': return !!e.cve;
+    case 'kev': return !!e.kev;
+    case 'owasp': return !!e.owasp;
+    case 'net': return !e.owasp;
+    default: return true;
+  }
+}
+function viewEvents() {
+  const now = Date.now();
+  return state.events.filter(e => passesView(e, now));
+}
+function passesView(e, now = Date.now()) {
+  const { q, important, cat, win } = state.f;
+  const qq = q.trim().toLowerCase();
+  if (win && now - e.ts > win) return false;
+  if (important && e.score < IMPORTANT) return false;
+  if (!matchCat(e, cat)) return false;
+  if (qq) {
+    const hay = `${e.ip} ${e.name} ${e.cve||''} ${e.owasp||''} ${e.owasp?OWASP[e.owasp].name:''} ${e.country} ${e.city} ${e.cc||''} ${e.tech||''} ${e.tier}`.toLowerCase();
+    if (!hay.includes(qq)) return false;
+  }
+  return true;
+}
+
+/* =====================================================================
+   Map
+   ===================================================================== */
+let map = null, heat = null, dots = null;
+const markers = new Map();
+function initMap() {
+  if (!window.L) {
+    $('#map').innerHTML = '<div class="map-fallback">Map library could not load (are you offline?).<br>Logs, scoring and mitigation still work.</div>';
+    return;
+  }
+  map = L.map('map', { worldCopyJump:true, minZoom:2, maxZoom:10 }).setView([25, 20], 2);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+    attribution:'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors', maxZoom:16,
+  }).addTo(map);
+  if (L.heatLayer) {
+    // Volume heatmap: every attack counts 1; yellow = few, deep red = the most.
+    // maxZoom:2 stops leaflet.heat from down-weighting points at world zoom.
+    heat = L.heatLayer([], { radius:30, blur:24, maxZoom:2, max:4, minOpacity:.35,
+      gradient:{ .2:'#ffe9a0', .4:'#ffc53d', .58:'#ff8a4c', .75:'#ff4d5e', .9:'#e0102e', 1:'#8b0018' } }).addTo(map);
+  } else {
+    $('#mapNote').textContent = 'heatmap unavailable - showing source dots instead';
+    state.layers.dots = true;
+    document.querySelector('.seg button[data-layer="dots"]').classList.add('on');
+  }
+  dots = L.layerGroup();
+  if (state.layers.dots) dots.addTo(map);
+  map.on('click', hotspotPopup);
+  map.createPane('arcs').style.zIndex = 450;
+  arcRenderer = L.svg({ pane:'arcs', padding:.5 });
+  arcLayer = L.layerGroup().addTo(map);
+  placeTarget();
+}
+
+// Click anywhere on the heatmap: summarise the attackers within ~45px of the click.
+function hotspotPopup(ev) {
+  const near = new Map();
+  for (const e of viewEvents()) {
+    if (e.lat == null) continue;
+    if (map.latLngToContainerPoint([e.lat, e.lon]).distanceTo(ev.containerPoint) > 45) continue;
+    const r = near.get(e.ip) || { ip:e.ip, place:e.city || e.country, country:e.country, n:0, max:0 };
+    r.n++; r.max = Math.max(r.max, e.score); near.set(e.ip, r);
+  }
+  if (!near.size) return;
+  const rows = [...near.values()].sort((a, b) => b.n - a.n);
+  const total = rows.reduce((s, r) => s + r.n, 0);
+  const places = [...new Set(rows.map(r => r.place))].slice(0, 3).join(', ');
+  L.popup({ maxWidth:320 }).setLatLng(ev.latlng).setContent(`
+    <div style="font-weight:700;font-size:14px">${total} attack${total > 1 ? 's' : ''} from this area</div>
+    <div style="color:var(--text-2);margin-bottom:6px">${esc(places)} · ${rows.length} IP${rows.length > 1 ? 's' : ''}</div>
+    ${rows.slice(0, 5).map(r => `<div style="display:flex;gap:8px;align-items:center;padding:3px 0">
+        <span class="mono" style="flex:1">${esc(r.ip)}</span><span class="num muted">${r.n}×</span>${sevBadge(tier(r.max))}
+        <button class="btn js-filter-ip" data-ip="${esc(r.ip)}" style="padding:2px 8px;font-size:12px">Logs</button></div>`).join('')}
+    ${rows.length > 5 ? `<div class="muted" style="font-size:12px;margin-top:4px">+${rows.length - 5} more</div>` : ''}`).openOn(map);
+}
+
+/* ---------- attack arcs ---------- */
+let arcRenderer = null, arcLayer = null, targetMarker = null, activeArcs = 0, lastFollow = 0, homeTimer = null;
+function placeTarget() {
+  if (!map) return;
+  const t = TARGETS[state.target];
+  if (targetMarker) targetMarker.remove();
+  targetMarker = L.marker([t.lat, t.lon], {
+    icon: L.divIcon({ className:'', html:'<div class="target"></div>', iconSize:[16,16], iconAnchor:[8,8] }),
+    keyboard:false, zIndexOffset:1000,
+  }).bindTooltip(`Your network · ${esc(t.name)}`, { direction:'top', offset:[0,-8] }).addTo(map);
+}
+function curve(a, b) {
+  const [la1, lo1] = a, [la2, lo2] = b;
+  const dx = la2 - la1, dy = lo2 - lo1;
+  const cx = (la1 + la2) / 2 - dy * .22, cy = (lo1 + lo2) / 2 + dx * .22;   // perpendicular bow
+  const pts = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40, u = 1 - t;
+    pts.push([Math.max(-80, Math.min(80, u*u*la1 + 2*u*t*cx + t*t*la2)), u*u*lo1 + 2*u*t*cy + t*t*lo2]);
+  }
+  return pts;
+}
+function ripple(ll, color, kind) {
+  if (!arcLayer) return;
+  const m = L.marker(ll, { icon: L.divIcon({ className:'', html:`<span class="ripple ${kind}" style="--c:${color}"></span>`, iconSize:[0,0] }),
+    interactive:false, keyboard:false }).addTo(arcLayer);
+  setTimeout(() => m.remove(), 1300);
+}
+function fireArc(e) {
+  if (!map || motionOff() || !state.layers.arcs || e.lat == null || activeArcs >= 16) return;
+  const t = TARGETS[state.target];
+  const pts = curve([e.lat, e.lon], [t.lat, t.lon]);
+  const color = TIER_COLOR[e.tier];
+  const w = e.tier === 'critical' ? 3 : e.tier === 'high' ? 2.4 : 1.6;
+  const base = L.polyline(pts, { renderer:arcRenderer, color, weight:w * .6, opacity:.4, interactive:false }).addTo(arcLayer);
+  const comet = L.polyline(pts, { renderer:arcRenderer, color, weight:w + 1, opacity:1, lineCap:'round', interactive:false }).addTo(arcLayer);
+  const len = comet._path.getTotalLength() || 1;
+  const dur = 900 + Math.min(1500, len * 1.6);
+  base._path.style.strokeDasharray = len;
+  base._path.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration:dur, easing:'ease-in', fill:'forwards' });
+  comet._path.style.strokeDasharray = `30 ${len + 30}`;
+  comet._path.animate([{ strokeDashoffset: 30 }, { strokeDashoffset: -len }], { duration:dur, easing:'ease-in', fill:'forwards' });
+  ripple([e.lat, e.lon], color, 'src');
+  activeArcs++;
+  setTimeout(() => {
+    comet.remove();
+    ripple([t.lat, t.lon], color, 'hit');
+    base._path.animate([{ opacity:.4 }, { opacity:0 }], { duration:700, fill:'forwards' });
+    setTimeout(() => { base.remove(); activeArcs--; }, 700);
+  }, dur);
+}
+function followCritical(e) {
+  if (!map || !state.layers.follow || e.lat == null) return;
+  const now = Date.now();
+  if (now - lastFollow < 8000) return;
+  lastFollow = now;
+  map.flyTo([e.lat, e.lon], 4, { duration:1.2 });
+  clearTimeout(homeTimer);
+  homeTimer = setTimeout(() => state.layers.follow && map.flyTo([25, 20], 2, { duration:1.2 }), 4500);
+}
+
+/* ---------- live effects: ticker, HUD, toasts ---------- */
+function live(list) {
+  if (!list.length) return;
+  const now = Date.now();
+  const shown = list.filter(e => passesView(e, now));
+  shown.slice(-8).forEach((e, i) => setTimeout(() => fireArc(e), i * 160));
+  const crit = list.filter(e => e.tier === 'critical');
+  if (crit.length) { const e = crit[crit.length - 1]; toast(e); followCritical(e); }
+}
+let lastToast = 0, audioCtx = null;
+function toast(e) {
+  const now = Date.now(); if (now - lastToast < 2500) return; lastToast = now;
+  showToast(`<div class="t1">${sevBadge(e.tier)}<span class="num">score ${e.score}</span><span class="num" style="margin-left:auto">${hms(e.ts)}</span></div>
+    <div class="t2">${esc(e.name)}</div>
+    <div class="t3"><span class="mono">${esc(e.ip)}</span> · ${esc(e.country)}${e.cve ? ' · ' + esc(e.cve) : ''} · ${e.action === 'allowed' ? '<b style="color:#f2a9a9">got through</b>' : esc(e.action)}</div>`,
+    TIER_COLOR[e.tier], e.id);
+  beep();
+  const tile = $('#kCrit').closest('.kpi'); tile.classList.add('bump-crit'); setTimeout(() => tile.classList.remove('bump-crit'), 900);
+}
+function infoToast(title, body) {
+  showToast(`<div class="t1"><span class="sev" style="--c:var(--accent)">Surge</span></div><div class="t2">${esc(title)}</div><div class="t3">${esc(body)}</div>`, 'var(--accent)', null);
+}
+// Feedback for user actions, with an Undo button when the action can be reversed.
+function actionToast(title, body, undo) {
+  showToast(`<div class="t1"><span class="sev" style="--c:var(--good)">Selesai</span></div><div class="t2">${esc(title)}</div><div class="t3">${esc(body)}</div>${undo ? '<button class="btn undo">Undo</button>' : ''}`, 'var(--good)', null, undo);
+}
+function showToast(html, color, id, undo) {
+  const box = $('#toasts');
+  while (box.children.length >= 3) box.lastElementChild.remove();
+  const el = document.createElement('div');
+  el.className = 'toast'; el.style.setProperty('--c', color);
+  if (id) el.dataset.id = id;
+  el.innerHTML = html + '<span class="life"></span>';
+  box.prepend(el);
+  const kill = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
+  let timer = setTimeout(kill, 6000);
+  if (undo) el.querySelector('.undo').addEventListener('click', ev => { ev.stopPropagation(); undo(); kill(); });
+  el.addEventListener('mouseenter', () => { clearTimeout(timer); el.querySelector('.life').style.animationPlayState = 'paused'; });
+  el.addEventListener('mouseleave', () => { timer = setTimeout(kill, 2500); });
+}
+function beep() {
+  if (!state.sound) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime;
+    o.type = 'sine'; o.frequency.setValueAtTime(880, t); o.frequency.exponentialRampToValueAtTime(660, t + .2);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.15, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .25);
+    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + .26);
+  } catch {}
+}
+function popupHtml(s, n, maxScore) {
+  return `<div style="min-width:190px">
+    <div class="mono" style="font-weight:600">${esc(s.ip)}</div>
+    <div style="color:var(--text-2)">${esc([s.city, s.country].filter(Boolean).join(', '))}${s.net ? ' · ' + esc(s.net) : ''}</div>
+    <div style="margin-top:6px">${n} event${n>1?'s':''} in view · max score <b>${maxScore}</b> <span class="sev ${tier(maxScore)}">${tier(maxScore)}</span></div>
+    ${state.blocked.has(s.ip) ? '<div style="color:#f2a9a9;margin-top:4px">Blocked</div>' : ''}
+    <button class="btn js-filter-ip" data-ip="${esc(s.ip)}" style="margin-top:8px;padding:4px 10px;font-size:12px">Show logs from this IP</button>
+  </div>`;
+}
+function renderMap(view) {
+  if (!map) return;
+  if (heat) {
+    const pts = [];
+    const cells = new Map();
+    const slice = view.length > 2500 ? view.slice(-2500) : view;
+    for (const e of slice) {
+      if (e.lat == null) continue;
+      pts.push([e.lat, e.lon, 1]);
+      const k = Math.round(e.lat / 4) + ':' + Math.round(e.lon / 4);
+      cells.set(k, (cells.get(k) || 0) + 1);
+    }
+    // Scale so the busiest area is always full red, whatever the volume.
+    heat.options.max = Math.max(4, ...cells.values()) * .55;
+    heat.setLatLngs(pts);
+  }
+  const per = new Map();
+  for (const e of view) {
+    if (e.lat == null) continue;
+    const p = per.get(e.ip) || { n:0, max:0 };
+    p.n++; p.max = Math.max(p.max, e.score); per.set(e.ip, p);
+  }
+  for (const [ip, m] of markers) if (!per.has(ip)) { dots.removeLayer(m); markers.delete(ip); }
+  for (const [ip, p] of per) {
+    const s = state.ips.get(ip);
+    const radius = 4 + Math.min(12, Math.sqrt(p.n) * 2);
+    const style = { radius, color:surfaceColor, weight:2, fillColor:TIER_COLOR[tier(p.max)], fillOpacity:.9 };
+    let m = markers.get(ip);
+    if (!m) {
+      m = L.circleMarker([s.lat, s.lon], style).bindPopup(popupHtml(s, p.n, p.max));
+      m.on('mouseover', () => m.openPopup());
+      dots.addLayer(m); markers.set(ip, m);
+    } else {
+      m.setStyle(style); m.setRadius(radius);
+      if (!m.isPopupOpen()) m.setPopupContent(popupHtml(s, p.n, p.max));
+    }
+  }
+}
+
+/* =====================================================================
+   Rendering
+   ===================================================================== */
+let pending = false;
+function schedule() { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; render(); }); } }
+
+// Live re-renders replace DOM nodes; put keyboard focus back on the same item afterwards.
+function keepFocus(box, sel, paint) {
+  const a = document.activeElement;
+  const id = a && box.contains(a) && a.dataset ? a.dataset.id : null;
+  paint();
+  if (id) { const n = box.querySelector(`${sel}[data-id="${id}"]`); if (n) n.focus({ preventScroll:true }); }
+}
+function scoreCell(s) {
+  return `<span class="score num" style="--c:${TIER_COLOR[tier(s)]}"><b>${s}</b><span class="bar"><i style="width:${s}%"></i></span></span>`;
+}
+function sevBadge(t) { return `<span class="sev ${t}">${t[0].toUpperCase()+t.slice(1)}</span>`; }
+function actionLabel(e) {
+  if (e.dropped) return '<span class="act">Dropped (blocklist)</span>';
+  return `<span class="act ${e.action}">${e.action[0].toUpperCase()+e.action.slice(1)}</span>`;
+}
+
+function render() {
+  const all = state.events;
+  const now = Date.now();
+
+  // KPIs (within the selected time window)
+  const win = state.f.win;
+  const inWin = win ? all.filter(e => now - e.ts <= win) : all;
+  const lastMin = all.filter(e => now - e.ts < 60000).length;
+  const n = inWin.length;
+  const nCrit = inWin.filter(e => e.tier === 'critical').length;
+  const nThrough = inWin.filter(e => e.action === 'allowed').length;
+  const nBlockedEv = inWin.filter(e => e.action === 'blocked').length;
+  const srcs = new Set(inWin.map(e => e.ip));
+  const nBlockedIps = [...srcs].filter(ip => state.blocked.has(ip)).length;
+  setNum('kTotal', n);
+  $('#kRate').textContent = `${pct(nBlockedEv, n)}% blocked · ${pct(nThrough, n)}% got through`;
+  setPct('kCrit', nCrit, n, 'events');
+  setPct('kBlocked', nBlockedIps, srcs.size, 'attacker IPs', true);
+  setNum('hudRate', lastMin);
+  renderThreatLevel(now);
+  renderBrief(now);
+
+  renderScope();
+  const view = viewEvents();
+  renderMap(view);
+  renderTable(view);
+  renderQueue();
+  renderSpark();
+  renderCountries(view);
+  renderOwasp(view);
+  renderCves(view);
+  state.lastSeenId = state.seq;
+}
+
+function renderTable(view) {
+  let rows = state.f.ip ? view.filter(e => e.ip === state.f.ip) : view.slice();
+  if (state.f.sort === 'score') rows.sort((a,b) => b.score - a.score || b.ts - a.ts);
+  else rows.sort((a,b) => b.ts - a.ts);
+  const total = rows.length;
+  rows = rows.slice(0, 300);
+  $('#logCount').textContent = `${total.toLocaleString()} of ${state.events.length.toLocaleString()} events${total > 300 ? ' · showing top 300' : ''}`;
+  $('#ipChip').innerHTML = state.f.ip ? `<span class="chip">IP ${esc(state.f.ip)} <button aria-label="Hapus filter IP" id="clearIp">&times;</button></span>` : '';
+  if (!rows.length) {
+    const why = !state.events.length ? 'Menunggu event masuk…'
+      : 'Tidak ada event yang cocok dengan filter ini.' + (state.f.important ? '<br><button class="btn" id="showAll">Tampilkan semua skor</button>' : '<br><button class="btn" id="resetFromEmpty">Reset filter</button>');
+    $('#rows').innerHTML = `<tr><td colspan="10" class="empty">${why}</td></tr>`;
+    return;
+  }
+  keepFocus($('#rows'), 'tr', () => $('#rows').innerHTML = rows.map(e => `
+    <tr data-id="${e.id}" tabindex="0" aria-label="${esc(`${e.tier} ${e.score}: ${e.name} dari ${e.ip}`)}" class="${e.id > state.lastSeenId ? 'new' : ''} ${state.selected === e.id ? 'sel' : ''}">
+      <td class="num muted">${hms(e.ts)}</td>
+      <td>${scoreCell(e.score)} ${sevBadge(e.tier)}</td>
+      <td class="mono">${esc(e.ip)}</td>
+      <td data-tip="${esc([e.city, e.country].filter(Boolean).join(', '))}">${esc(e.cc || e.country)}</td>
+      <td class="threat">${esc(e.name)}</td>
+      <td>${e.cve ? `<span class="mono">${esc(e.cve)}</span>${e.kev ? ' <span class="tag kev" data-tip="On CISA Known Exploited Vulnerabilities list">KEV</span>' : ''}` : '<span class="muted">-</span>'}</td>
+      <td>${e.owasp ? `<span class="tag" data-tip="${esc(OWASP[e.owasp].name)}">${e.owasp}</span>` : '<span class="muted">-</span>'}</td>
+      <td>${e.tech ? `<span class="tag" data-tip="${esc(ATTACK[e.tech.split('.')[0]] || '')}">${esc(e.tech)}</span>` : '<span class="muted">-</span>'}</td>
+      <td>${actionLabel(e)}</td>
+      <td><span class="open-cue" aria-hidden="true">Detail &rsaquo;</span></td>
+    </tr>`).join(''));
+}
+
+const groupKey = e => `${e.name}|${e.ip}`;
+function renderQueue() {
+  const groups = new Map();
+  for (const e of state.events) {
+    if (e.score < IMPORTANT) continue;
+    const k = groupKey(e);
+    if (state.acked.has(k)) continue;
+    const g = groups.get(k) || { k, n:0, max:0, last:null };
+    g.n++; g.max = Math.max(g.max, e.score);
+    if (!g.last || e.ts >= g.last.ts) g.last = e;
+    groups.set(k, g);
+  }
+  const top = [...groups.values()].sort((a,b) => b.max - a.max || b.last.ts - a.last.ts).slice(0, 8);
+  const fb = $('#briefBtn');
+  fb.disabled = !top.length;
+  fb.innerHTML = top.length ? 'Show me what to fix first <kbd>F</kbd>' : 'Antrian kosong';
+  if (!top.length) { $('#queue').innerHTML = '<li style="--c:var(--good);cursor:default">Tidak ada ancaman penting yang menunggu. Antrian bersih.</li>'; return; }
+  keepFocus($('#queue'), 'li', () => $('#queue').innerHTML = top.map(g => {
+    const e = g.last;
+    return `<li data-id="${e.id}" tabindex="0" style="--c:${TIER_COLOR[tier(g.max)]}">
+      <div class="q1"><b>${esc(e.name)}</b><span class="num" style="font-weight:700">${g.max}</span></div>
+      <div class="q2"><span class="mono">${esc(e.ip)}</span><span>· ${esc(e.cc || e.country)}</span>
+        ${e.cve ? `<span class="tag">${esc(e.cve)}</span>` : ''}${e.kev ? '<span class="tag kev">KEV</span>' : ''}${e.owasp ? `<span class="tag">${e.owasp}</span>` : ''}
+        <span style="margin-left:auto">${g.n}× · ${hms(e.ts)}</span></div>
+    </li>`;
+  }).join(''));
+}
+
+function renderSpark() {
+  const N = 30, now = Date.now(), minute = 60000;
+  const end = Math.floor(now / minute) * minute + minute;
+  const buckets = Array.from({length:N}, (_,i) => ({ t: end - (N-i)*minute, imp:0, oth:0 }));
+  for (const e of state.events) {
+    const i = N - Math.ceil((end - e.ts) / minute);
+    if (i >= 0 && i < N) (e.score >= IMPORTANT ? buckets[i].imp++ : buckets[i].oth++);
+  }
+  const max = Math.max(4, ...buckets.map(b => b.imp + b.oth));
+  const W = 300, H = 96, top = 12, bw = W / N, h = H - top - 2;
+  let svg = `<line x1="0" x2="${W}" y1="${H-1}" y2="${H-1}" stroke="var(--axis)" stroke-width="1"/>
+             <line x1="0" x2="${W}" y1="${top}" y2="${top}" stroke="var(--grid)" stroke-width="1" stroke-dasharray="2 3"/>
+             <text x="${W}" y="9" text-anchor="end" fill="var(--muted)" font-size="9">${max}/min</text>`;
+  buckets.forEach((b, i) => {
+    const x = i*bw + 1, w = bw - 2;
+    const ho = b.oth / max * h, hi = b.imp / max * h;
+    const yo = H - 1 - ho, yi = yo - hi - (ho && hi ? 2 : 0);
+    const d = new Date(b.t);
+    const tip = `${pad(d.getHours())}:${pad(d.getMinutes())} — ${b.imp + b.oth} events, ${b.imp} important`;
+    if (ho) svg += `<rect x="${x}" y="${yo}" width="${w}" height="${ho}" rx="1.5" fill="var(--other)"/>`;
+    if (hi) svg += `<rect x="${x}" y="${yi}" width="${w}" height="${hi}" rx="1.5" fill="var(--high)"/>`;
+    svg += `<rect x="${i*bw}" y="0" width="${bw}" height="${H}" fill="transparent" data-tip="${tip}"/>`;
+  });
+  $('#spark').innerHTML = svg;
+}
+
+// Keyed bar list: rows are reused so widths animate instead of being redrawn.
+function updateBars(box, rows, fmtTip, dataFor, total) {
+  if (!rows.length) { box.innerHTML = '<div class="muted bars-empty" style="font-size:12.5px">No events in view.</div>'; return; }
+  box.querySelector('.bars-empty')?.remove();
+  const max = rows[0][1];
+  const existing = new Map([...box.children].map(c => [c.dataset.key, c]));
+  rows.forEach(([label, v, extra], i) => {
+    let el = existing.get(label);
+    const fresh = !el;
+    if (fresh) {
+      el = document.createElement('div');
+      el.className = 'bar-row'; el.dataset.key = label; el.style.cursor = 'pointer';
+      el.tabIndex = 0; el.setAttribute('role', 'button');
+      Object.assign(el.dataset, dataFor(label));
+      el.innerHTML = '<span class="lbl"></span><span class="trk"><i style="width:0"></i></span><span class="v num"></span>';
+      el.querySelector('.lbl').textContent = label;
+    }
+    existing.delete(label);
+    el.dataset.tip = fmtTip(label, v, extra);
+    el.querySelector('.v').textContent = total ? `${pct(v, total)}%` : v;
+    if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+    const bar = el.querySelector('i'), w = Math.max(1, v / max * 100) + '%';
+    fresh ? requestAnimationFrame(() => { bar.style.width = w; }) : (bar.style.width = w);
+  });
+  existing.forEach(el => el.remove());
+}
+
+const pct = (part, whole) => whole ? Math.round(part / whole * 100) : 0;
+const DEFAULT_WIN = 1800000;
+// Tells the user exactly what the map, log and charts are showing (visibility + mapping).
+function renderScope() {
+  const f = state.f, parts = [];
+  parts.push(f.important ? '<b>skor &ge; 70</b>' : 'semua skor');
+  if (f.cat !== 'all') parts.push(`<b>${esc($('#cat').selectedOptions[0].text)}</b>`);
+  if (f.q.trim()) parts.push(`kata kunci <b>“${esc(f.q.trim())}”</b>`);
+  parts.push(f.win ? `<b>${f.win / 60000} menit terakhir</b>` : 'semua waktu');
+  $('#scopeTxt').innerHTML = `Filter berlaku untuk peta, threat log, dan grafik. Sekarang menampilkan: ${parts.join(' · ')}`;
+  $('#resetFilters').hidden = f.important && f.cat === 'all' && !f.q.trim() && f.win === DEFAULT_WIN;
+}
+function resetFilters() {
+  Object.assign(state.f, { q:'', important:true, cat:'all', win:DEFAULT_WIN, ip:null });
+  $('#q').value = ''; $('#imp').checked = true; $('#impWrap').classList.add('on'); $('#cat').value = 'all'; $('#win').value = String(DEFAULT_WIN);
+  lastBrief = 0; schedule();
+}
+function flashViewbar() { const v = $('#viewbar'); v.classList.add('flash'); setTimeout(() => v.classList.remove('flash'), 700); }
+// Percentage tile: big "12%", a fill bar, and the raw count underneath.
+function setPct(id, part, whole, unit, bump) {
+  setNum(id, pct(part, whole), bump, '%');
+  $('#' + id + 'Bar').style.width = (whole ? part / whole * 100 : 0) + '%';
+  $('#' + id + 'Hint').textContent = `${part.toLocaleString()} of ${whole.toLocaleString()} ${unit}`;
+}
+function setNum(id, v, bump, suffix = '') {
+  const el = $('#' + id);
+  const from = +(el.dataset.v || 0);
+  if (from === v) return;
+  el.dataset.v = v;
+  if (bump && v > from) { const k = el.closest('.kpi'); if (k) { k.classList.add('bump'); clearTimeout(k._b); k._b = setTimeout(() => k.classList.remove('bump'), 700); } }
+  cancelAnimationFrame(el._raf);
+  if (motionOff()) { el.textContent = v.toLocaleString() + suffix; return; }
+  const t0 = performance.now(), d = 450;
+  const step = () => {
+    const p = Math.max(0, Math.min(1, (performance.now() - t0) / d)), k = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(from + (v - from) * k).toLocaleString() + suffix;
+    if (p < 1) el._raf = requestAnimationFrame(step);
+  };
+  el._raf = requestAnimationFrame(step);
+}
+
+function renderThreatLevel(now) {
+  let n = 0, crit = 0, imp = 0, through = 0;
+  for (const e of state.events) {
+    if (now - e.ts > 300000) continue;
+    n++; if (e.tier === 'critical') crit++;
+    if (e.score >= IMPORTANT) { imp++; if (e.action === 'allowed') through++; }
+  }
+  const d = Math.max(n, 20);
+  const v = Math.min(100, Math.round(crit / d * 300 + imp / d * 60 + through / d * 150));
+  const [label, color] = v >= 75 ? ['Severe', 'var(--crit)'] : v >= 50 ? ['High', 'var(--high)'] : v >= 25 ? ['Elevated', 'var(--med)'] : ['Guarded', 'var(--good)'];
+  const g = $('#gVal'); g.style.strokeDashoffset = 100 - v; g.style.stroke = color;
+  $('#tlLabel').textContent = label;
+  $('#tlHint').textContent = `index ${v} / 100 · last 5 min`;
+}
+
+let lastBrief = 0;
+function renderBrief(now, force) {
+  if (!force && now - lastBrief < 2500) return;
+  lastBrief = now;
+  const recent = state.events.filter(e => now - e.ts <= 300000);
+  const imp = recent.filter(e => e.score >= IMPORTANT);
+  const crit = recent.filter(e => e.tier === 'critical');
+  const through = imp.filter(e => e.action === 'allowed' && !state.acked.has(groupKey(e)));
+  const top = (arr, f) => { const m = new Map(); arr.forEach(e => { const k = f(e); if (k) m.set(k, (m.get(k) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1])[0]; };
+  let html, color, ico;
+  if (!recent.length) {
+    html = 'Tidak ada serangan dalam 5 menit terakhir. Aman.'; color = 'var(--good)'; ico = '&#10003;';
+  } else {
+    // One sentence: what needs action right now.
+    const threat = top(through.length ? through : crit.length ? crit : imp, e => e.name);
+    const t = threat ? ` ${through.length ? 'Paling sering lolos' : 'Paling sering muncul'}: <b>${esc(threat[0])}</b>.` : '';
+    if (through.length) html = `<b>${through.length} serangan penting lolos</b> dari pertahanan dalam 5 menit terakhir dan belum ditangani, cek itu dulu.${t}`;
+    else if (crit.length) html = `<b>${crit.length} serangan critical</b> dalam 5 menit terakhir, semuanya tertahan.${t}`;
+    else if (imp.length) html = `Tidak ada yang critical, <b>${imp.length} serangan penting</b> sedang dipantau.`;
+    else html = 'Hanya noise latar dalam 5 menit terakhir. Aman.';
+    color = through.length ? 'var(--crit)' : crit.length ? 'var(--high)' : imp.length ? 'var(--med)' : 'var(--good)';
+    ico = through.length || crit.length ? '!' : '&#10003;';
+  }
+  $('#brief').style.setProperty('--bc', color);
+  $('#briefIco').innerHTML = ico;
+  $('#briefTxt').innerHTML = html;
+}
+
+function plainSummary(e) {
+  const where = [e.city, e.country].filter(Boolean).join(', ') || 'lokasi tidak diketahui';
+  const who = `Penyerang dari <b>${esc(where)}</b> (${esc(e.ip)})`;
+  let what;
+  if (e.cve) what = `mencoba masuk lewat <b>${esc(e.name)}</b>, bug software ${e.cvss >= 9 ? 'critical' : 'serius'} yang sudah dikenal (${esc(e.cve)}).`;
+  else if (e.tech === 'T1110') what = `mencoba <b>menebak password</b> (${esc(e.name.toLowerCase())}).`;
+  else if (e.tech === 'T1595') what = `sedang <b>memindai</b> sistem kamu untuk mencari celah (${esc(e.name.toLowerCase())}).`;
+  else what = `mencoba <b>${esc(e.name.toLowerCase())}</b> ke aplikasi web kamu.`;
+  const kev = e.kev ? ' Bug ini sedang dipakai penjahat dalam serangan nyata.' : '';
+  const out = e.action === 'allowed' ? ' <b style="color:#f2a9a9">Serangan ini TIDAK diblokir</b>, anggap target mungkin sudah disusupi.'
+    : e.action === 'blocked' ? ' Pertahanan kamu sudah <b>memblokirnya</b>. Tetap pastikan target sudah di-patch.'
+    : ' Serangan ini <b>terdeteksi tapi tidak diblokir</b>.';
+  return `${who} ${what}${kev}${out}`;
+}
+function renderCountries(view) {
+  const m = new Map();
+  for (const e of view) { const r = m.get(e.country) || [e.country, 0, 0]; r[1]++; if (e.score >= IMPORTANT) r[2]++; m.set(e.country, r); }
+  const rows = [...m.values()].sort((a,b) => b[1]-a[1]).slice(0, 8);
+  $('#ctyNote').textContent = `${new Set(view.map(e => e.ip)).size} IP sumber dari ${m.size} negara · ${state.f.important ? 'event penting saja' : 'semua event'}. Klik bar untuk filter.`;
+  const total = view.length;
+  updateBars($('#countries'), rows, (l, v, imp) => `${l}: ${pct(v, total)}% of attacks (${v} of ${total}), ${imp} important. Click to filter.`, l => ({ country:l }), total);
+}
+function renderOwasp(view) {
+  const counts = {}; for (const k in OWASP) counts[k] = 0;
+  for (const e of view) if (e.owasp) counts[e.owasp]++;
+  const rows = Object.keys(OWASP).map(k => [`${k} ${OWASP[k].name}`, counts[k]]).filter(r => r[1] > 0).sort((a,b) => b[1]-a[1]);
+  const total = rows.reduce((s, r) => s + r[1], 0);
+  updateBars($('#owasp'), rows, (l, v) => `${l}: ${pct(v, total)}% of web-app attacks (${v} of ${total}). Click to filter.`, l => ({ q:l.slice(0, 3) }), total);
+}
+function renderCves(view) {
+  const m = new Map();
+  for (const e of view) if (e.cve) { const r = m.get(e.cve) || { cve:e.cve, name:e.name, cvss:e.cvss, kev:e.kev, n:0 }; r.n++; m.set(e.cve, r); }
+  const rows = [...m.values()].sort((a,b) => (b.cvss||0)-(a.cvss||0) || b.n-a.n).slice(0, 8);
+  $('#cves').innerHTML = rows.length ? rows.map(r => `
+    <div class="cve-row" data-q="${esc(r.cve)}" tabindex="0" role="button">
+      <span class="mono">${esc(r.cve)}</span>
+      <span class="nm">${esc(r.name)}</span>
+      <span>${r.cvss != null ? `<span class="tag num" data-tip="CVSS base score">${r.cvss.toFixed(1)}</span>` : ''} ${r.kev ? '<span class="tag kev">KEV</span>' : ''} <span class="num muted">${r.n}×</span></span>
+    </div>`).join('') : '<div class="muted" style="font-size:12.5px">No CVE-linked events in view.</div>';
+}
+
+/* =====================================================================
+   Detail drawer
+   ===================================================================== */
+function mitigationFor(e) {
+  const now = [], later = [];
+  if (e.cat) { now.push(...e.cat.now); later.push(...(e.cat.later || [])); }
+  if (e.owasp) later.push(...OWASP[e.owasp].fix);
+  if (!now.length) {
+    if (e.cve) now.push(`Look up ${e.cve} in the vendor advisory and NVD and apply the fixed version.`, 'Confirm whether the targeted asset runs the affected product/version.');
+    else now.push('Confirm the targeted service is expected to be exposed.');
+  }
+  if (!state.blocked.has(e.ip) && e.score >= IMPORTANT) now.push(`Block or rate-limit source ${e.ip} at the edge while you investigate.`);
+  if (e.action === 'allowed') now.unshift('This request was NOT blocked - check the target host for signs of compromise first.');
+  if (e.kev) now.push('KEV-listed: treat as actively exploited and patch now. If the host was exposed, collect forensic data before patching (see the CISA KEV notes).');
+  if (e.ransomware) now.push('Used in ransomware campaigns: confirm your backups are offline, recent and restorable.');
+  return { now, later: [...new Set(later)] };
+}
+
+let drawerReturn = null;
+function openDrawer(id, refresh) {
+  const e = state.byId.get(+id);
+  if (!e) return;
+  if (!refresh && !state.selected) drawerReturn = document.activeElement;
+  const keepId = refresh ? document.activeElement?.id : null;
+  const openDetails = refresh ? [...$('#drawer').querySelectorAll('details[open]')].map(d => d.dataset.k) : [];
+  state.selected = e.id;
+  const s = state.ips.get(e.ip) || {};
+  const mit = mitigationFor(e);
+  const maxPart = Math.max(...e.parts.map(p => Math.abs(p[1])), 1);
+  const c = TIER_COLOR[e.tier];
+  const ow = e.owasp ? OWASP[e.owasp] : null;
+  const techBase = e.tech ? e.tech.split('.')[0] : null;
+
+  const blocked = state.blocked.has(e.ip), acked = state.acked.has(groupKey(e));
+  const more = (k, title, hint, body) => `<details class="more" data-k="${k}"${openDetails.includes(k) ? ' open' : ''}><summary>${title}<span class="muted">${hint}</span></summary><div class="body">${body}</div></details>`;
+  $('#drawer').innerHTML = `
+    <div class="dr-head">
+      <div><div class="eyebrow">Event #${e.id} · ${new Date(e.ts).toLocaleString()}${e.sim ? ' · simulasi' : ''}</div><h3 id="drTitle">${esc(e.name)}</h3></div>
+      <button class="x" id="closeDrawer" aria-label="Tutup detail (Esc)">&times;</button>
+    </div>
+    <div class="score-row">
+      <div class="score-big num" style="--c:${c}">${e.score}</div>
+      <div>${sevBadge(e.tier)}<div style="margin-top:4px">${actionLabel(e)}</div><div class="muted" style="font-size:12px;margin-top:2px">skor prioritas / 100</div></div>
+    </div>
+    <div class="dr-chips">
+      ${e.cve ? `<span class="tag mono">${esc(e.cve)}</span><span class="tag num">CVSS ${e.cvss != null ? e.cvss.toFixed(1) : 'n/a'}</span>` : '<span class="tag">Tanpa CVE</span>'}
+      ${e.kev ? '<span class="tag kev">CISA KEV</span>' : ''}${e.ransomware ? '<span class="tag kev">Ransomware</span>' : ''}
+      ${ow ? `<span class="tag">${e.owasp}:2025 ${esc(ow.name)}</span>` : ''}${e.tech ? `<span class="tag">${esc(e.tech)}</span>` : ''}
+    </div>
+    <div class="plain" style="--c:${c}"><div class="k">Ringkasan</div>${plainSummary(e)}</div>
+
+    <div class="dr-sec now" style="--c:${c}"><h4>Mitigasi - lakukan sekarang</h4><ol class="steps">${mit.now.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>
+
+    ${more('why', `Kenapa skornya ${e.score}?`, `${e.parts.length} faktor`, `
+      <div class="why">
+        ${e.parts.map(([l, p]) => `<div class="w"><span>${esc(l)}</span><span class="t"><i style="width:${Math.abs(p)/maxPart*100}%;${p < 0 ? 'background:var(--good)' : ''}"></i></span><span class="p num">${p < 0 ? '&minus;' : '+'}${Math.round(Math.abs(p)*10)/10}</span></div>`).join('')}
+        <div class="w" style="border-top:1px solid var(--grid);padding-top:6px"><b>Total (maks. 100)</b><span></span><b class="p num">${e.score}</b></div>
+      </div>`)}
+
+    ${more('cls', 'Klasifikasi', 'CVE · OWASP · ATT&amp;CK', `
+      <div class="cls">
+        <div><div class="k">CVE</div>
+          ${e.cve ? `<div class="v mono"><a href="https://nvd.nist.gov/vuln/detail/${esc(e.cve)}" target="_blank" rel="noopener">${esc(e.cve)}</a></div>
+            <div class="d">CVSS ${e.cvss != null ? e.cvss.toFixed(1) : 'n/a'}${e.kev ? ' · <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener">CISA KEV</a>' : ''}</div>`
+            : '<div class="v muted">None</div><div class="d">Deteksi berbasis perilaku</div>'}</div>
+        <div><div class="k">OWASP Top 10</div>
+          ${ow ? `<div class="v"><a href="${OWASP_URL}" target="_blank" rel="noopener">${e.owasp}:2025</a></div><div class="d">${esc(ow.name)}</div>`
+               : '<div class="v muted">N/A</div><div class="d">Bukan kategori web-app</div>'}</div>
+        <div><div class="k">MITRE ATT&amp;CK</div>
+          ${e.tech ? `<div class="v"><a href="https://attack.mitre.org/techniques/${esc(e.tech.replace('.', '/'))}/" target="_blank" rel="noopener">${esc(e.tech)}</a></div><div class="d">${esc(ATTACK[techBase] || '')}</div>`
+                   : '<div class="v muted">-</div>'}</div>
+      </div>`)}
+
+    ${more('src', 'Sumber serangan', esc(e.ip), `
+      <dl class="kv">
+        <dt>IP address</dt><dd class="mono">${esc(e.ip)}${blocked ? ' <span class="tag kev">blocked</span>' : ''}</dd>
+        <dt>Lokasi</dt><dd>${esc([e.city, e.country].filter(Boolean).join(', ') || 'Unknown')}${e.lat != null ? ` <span class="muted num">(${e.lat.toFixed(2)}, ${e.lon.toFixed(2)})</span>` : ''}</dd>
+        ${e.net ? `<dt>Network</dt><dd>${esc(e.net)}</dd>` : ''}
+        <dt>Hit dari IP ini</dt><dd class="num">${s.count || 1} · pertama terlihat ${s.first ? hms(s.first) : '-'}</dd>
+      </dl>`)}
+
+    ${more('what', 'Apa yang terjadi', 'request &amp; signature', `
+      <div style="font-size:13.5px">${esc(e.desc || 'Tidak ada deskripsi.')}</div>
+      ${(e.method || e.path || e.sig) ? `<div class="req mono">${esc(e.method)} ${esc(e.path)}${e.port ? ` <span class="muted">:${esc(e.port)}</span>` : ''}${e.sig ? `<div class="muted" style="margin-top:4px;font-family:system-ui,sans-serif">Signature: ${esc(e.sig)}</div>` : ''}</div>` : ''}`)}
+
+    ${mit.later.length ? more('later', 'Hardening - cegah terulang', `${mit.later.length} langkah`, `<ul class="steps">${mit.later.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`) : ''}
+
+    <div class="dr-actions">
+      <button class="btn ${blocked ? '' : 'danger'}" id="blockIp">${blocked ? 'Buka blokir ' + esc(e.ip) : 'Block ' + esc(e.ip)}</button>
+      <button class="btn" id="ackBtn">${acked ? 'Batalkan acknowledge' : 'Acknowledge'}</button>
+      <button class="btn" id="ipLogs">All logs from this IP</button>
+    </div>
+  `;
+  $('#drawer').classList.add('on'); $('#drawer').setAttribute('aria-hidden', 'false');
+  $('#scrim').classList.add('on');
+  if (refresh) { (keepId && document.getElementById(keepId) || $('#closeDrawer')).focus(); }
+  else { $('#drawer').scrollTop = 0; $('#closeDrawer').focus(); }
+  schedule();
+}
+function closeDrawer() {
+  if (!state.selected) return;
+  state.selected = null;
+  $('#drawer').classList.remove('on'); $('#drawer').setAttribute('aria-hidden', 'true');
+  $('#scrim').classList.remove('on');
+  // The table re-renders often, so find the same row again by its id if the old node is gone.
+  let back = drawerReturn;
+  if (back && !document.contains(back) && back.dataset && back.dataset.id) back = document.querySelector(`${back.tagName.toLowerCase()}[data-id="${back.dataset.id}"]`);
+  if (back && document.contains(back)) back.focus(); else if (document.activeElement) document.activeElement.blur();
+  drawerReturn = null;
+  schedule();
+}
+// Keep keyboard focus inside the open drawer.
+$('#drawer').addEventListener('keydown', ev => {
+  if (ev.key !== 'Tab') return;
+  const f = [...$('#drawer').querySelectorAll('button:not([disabled]),a[href],summary')];
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+  else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+});
+
+/* =====================================================================
+   Wiring
+   ===================================================================== */
+$('#rows').addEventListener('click', ev => { const tr = ev.target.closest('tr[data-id]'); if (tr) openDrawer(tr.dataset.id); });
+$('#queue').addEventListener('click', ev => { const li = ev.target.closest('li[data-id]'); if (li) openDrawer(li.dataset.id); });
+$('#scrim').addEventListener('click', closeDrawer);
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && state.selected && !document.querySelector('dialog[open]')) { closeDrawer(); return; }
+  const t = ev.target;
+  if ((ev.key === 'Enter' || ev.key === ' ') && t.matches && t.matches('tr[data-id],li[data-id],.bar-row,.cve-row')) { ev.preventDefault(); t.click(); return; }
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable;
+  if (typing || ev.ctrlKey || ev.metaKey || ev.altKey || document.querySelector('dialog[open]')) return;
+  if (ev.key === '/') { ev.preventDefault(); $('#q').focus(); }
+  else if (ev.key === '?') { ev.preventDefault(); help.showModal(); }
+  else if ((ev.key === 'f' || ev.key === 'F') && !state.selected) { ev.preventDefault(); $('#briefBtn').click(); }
+});
+
+document.addEventListener('click', ev => {
+  const t = ev.target;
+  if (t.id === 'closeDrawer') return closeDrawer();
+  if (t.id === 'clearIp') { state.f.ip = null; return schedule(); }
+  if (t.id === 'showAll') { state.f.important = false; $('#imp').checked = false; $('#impWrap').classList.remove('on'); flashViewbar(); return schedule(); }
+  if (t.id === 'resetFromEmpty' || t.id === 'resetFilters') { resetFilters(); flashViewbar(); return; }
+  if (t.classList.contains('js-filter-ip')) { setIpFilter(t.dataset.ip); map && map.closePopup(); return; }
+  if (t.id === 'blockIp' && state.selected) {
+    const e = state.byId.get(state.selected), ip = e.ip;
+    if (state.blocked.has(ip)) {
+      state.blocked.delete(ip);
+      actionToast(`Blokir ${ip} dibuka`, 'Event baru dari IP ini tidak lagi ditandai Dropped.', () => { state.blocked.add(ip); refreshDrawer(); schedule(); });
+    } else {
+      state.blocked.add(ip);
+      actionToast(`IP ${ip} diblokir`, 'Event baru dari IP ini akan ditandai Dropped (blocklist).', () => { state.blocked.delete(ip); refreshDrawer(); schedule(); });
+    }
+    openDrawer(e.id, true); return;
+  }
+  if (t.id === 'ackBtn' && state.selected) {
+    const e = state.byId.get(state.selected), k = groupKey(e);
+    if (state.acked.has(k)) {
+      state.acked.delete(k);
+      actionToast('Acknowledge dibatalkan', `${e.name} kembali ke Priority queue.`, () => { state.acked.add(k); refreshDrawer(); schedule(); });
+    } else {
+      state.acked.add(k);
+      actionToast('Ditandai sudah ditangani', `${e.name} dari ${e.ip} keluar dari Priority queue.`, () => { state.acked.delete(k); refreshDrawer(); schedule(); });
+    }
+    openDrawer(e.id, true); return;
+  }
+  if (t.id === 'ipLogs' && state.selected) {
+    const e = state.byId.get(state.selected); closeDrawer(); setIpFilter(e.ip); return;
+  }
+  const qEl = t.closest('[data-q]');
+  if (qEl) { $('#q').value = qEl.dataset.q; state.f.q = qEl.dataset.q; flashViewbar(); return schedule(); }
+  const cEl = t.closest('[data-country]');
+  if (cEl) { $('#q').value = cEl.dataset.country; state.f.q = cEl.dataset.country; flashViewbar(); return schedule(); }
+});
+function refreshDrawer() { if (state.selected) openDrawer(state.selected, true); }
+function setIpFilter(ip) {
+  state.f.ip = ip;
+  // make sure the IP's events are visible even if they're below the importance bar
+  if (state.f.important && !state.events.some(e => e.ip === ip && e.score >= IMPORTANT)) {
+    state.f.important = false; $('#imp').checked = false; $('#impWrap').classList.remove('on');
+  }
+  schedule();
+  $('#rows').closest('.card').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+let qTimer;
+$('#q').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => { state.f.q = e.target.value; schedule(); }, 150); });
+$('#imp').addEventListener('change', e => { state.f.important = e.target.checked; $('#impWrap').classList.toggle('on', e.target.checked); schedule(); });
+$('#cat').addEventListener('change', e => { state.f.cat = e.target.value; schedule(); });
+$('#sort').addEventListener('change', e => { state.f.sort = e.target.value; schedule(); });
+$('#rate').addEventListener('change', e => { state.rate = +e.target.value; });
+$('#toggleSim').addEventListener('click', () => setRunning(!state.running));
+$('#clearAll').addEventListener('click', () => {
+  if (!confirm('Kosongkan semua event, blokir, dan acknowledge? Ini tidak bisa dibatalkan.')) return;
+  state.blocked.clear();
+  state.events = []; state.byId.clear(); state.ips.clear(); state.acked.clear();
+  markers.forEach(m => dots.removeLayer(m)); markers.clear();
+  if (arcLayer) arcLayer.clearLayers();
+  lastBrief = 0;
+  closeDrawer(); schedule();
+});
+document.querySelectorAll('.seg button[data-layer]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.layer; state.layers[k] = !state.layers[k]; b.classList.toggle('on', state.layers[k]);
+  if (!map || k === 'follow') return;
+  const layer = { heat, dots, arcs:arcLayer }[k];
+  if (!layer) return;
+  state.layers[k] ? layer.addTo(map) : map.removeLayer(layer);
+}));
+
+// tooltip
+const tip = $('#tip');
+document.addEventListener('mousemove', ev => {
+  const el = ev.target.closest && ev.target.closest('[data-tip]');
+  if (!el || !el.dataset.tip) { tip.classList.remove('on'); return; }
+  tip.textContent = el.dataset.tip;
+  const r = tip.getBoundingClientRect();
+  let x = ev.clientX + 12, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 12;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 12;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.classList.add('on');
+});
+
+document.addEventListener('focusin', ev => {
+  const el = ev.target.closest && ev.target.closest('[data-tip]');
+  if (!el || !el.dataset.tip || !el.matches(':focus-visible')) { tip.classList.remove('on'); return; }
+  tip.textContent = el.dataset.tip;
+  const r = el.getBoundingClientRect(), tr = tip.getBoundingClientRect();
+  tip.style.left = Math.max(8, Math.min(innerWidth - tr.width - 8, r.left)) + 'px';
+  tip.style.top = (r.bottom + 6 + tr.height > innerHeight ? r.top - tr.height - 6 : r.bottom + 6) + 'px';
+  tip.classList.add('on');
+});
+document.addEventListener('focusout', () => tip.classList.remove('on'));
+
+// ingest dialog
+const dlg = $('#ingest');
+const status = m => { $('#ingestStatus').textContent = m; };
+$('#openIngest').addEventListener('click', () => { status(''); dlg.showModal(); });
+const syncIngestBtn = () => { $('#doIngest').disabled = !$('#ingestText').value.trim(); };
+$('#ingestText').addEventListener('input', syncIngestBtn);
+$('#closeIngest').addEventListener('click', () => dlg.close());
+$('#loadSample').addEventListener('click', () => {
+  const t = Date.now();
+  $('#ingestText').value = JSON.stringify([
+    { ts:new Date(t-60000).toISOString(), src_ip:'203.0.113.45', country:'NL', cve:'CVE-2026-1731', action:'allowed' },
+    { ts:new Date(t-30000).toISOString(), src_ip:'198.51.100.12', country:'BR', name:'Credential stuffing on login', owasp:'A07', technique:'T1110', severity:'medium', action:'detected' },
+    { ts:new Date(t).toISOString(), src_ip:'192.0.2.77', lat:37.57, lon:126.98, city:'Seoul', cve:'CVE-2026-0257', action:'blocked' },
+  ], null, 2);
+  syncIngestBtn();
+});
+$('#ingestFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('#ingestText').value = await f.text(); syncIngestBtn(); status(`File ${f.name} dimuat (${(f.size/1024).toFixed(1)} KB)`);
+});
+function parseLogs(text) {
+  text = text.trim(); if (!text) return [];
+  try { const v = JSON.parse(text); return Array.isArray(v) ? v : [v]; } catch {}
+  const out = [];
+  for (const line of text.split(/\r?\n/)) { const l = line.trim(); if (!l) continue; try { out.push(JSON.parse(l)); } catch { throw new Error(`Could not parse line: ${l.slice(0,80)}`); } }
+  return out;
+}
+$('#doIngest').addEventListener('click', () => {
+  try {
+    const list = parseLogs($('#ingestText').value);
+    if (!list.length) return status('Tidak ada event untuk di-ingest.');
+    if ($('#pauseOnIngest').checked) setRunning(false);
+    const n = ingest(list);
+    status(`${n} event berhasil di-ingest.`);
+    actionToast(`${n} event masuk`, 'Lihat hasilnya di threat log dan peta.');
+  } catch (err) { status(err.message); }
+});
+let ws = null;
+$('#wsBtn').addEventListener('click', () => {
+  if (ws) { ws.close(); return; }
+  const url = $('#wsUrl').value.trim(); if (!url) return status('Enter a ws:// or wss:// URL.');
+  try { ws = new WebSocket(url); } catch (err) { return status(err.message); }
+  status('Connecting…');
+  ws.onopen = () => { status(`Connected to ${url}`); $('#wsBtn').textContent = 'Disconnect'; if ($('#pauseOnIngest').checked) setRunning(false); $('#liveLabel').textContent = 'Live · WebSocket'; $('#live').classList.remove('paused'); };
+  ws.onmessage = m => { try { ingest(JSON.parse(m.data)); } catch {} };
+  ws.onerror = () => status('WebSocket error.');
+  ws.onclose = () => { status('Disconnected.'); $('#wsBtn').textContent = 'Connect'; ws = null; setRunning(state.running); };
+});
+
+$('#toasts').addEventListener('click', ev => { const t = ev.target.closest('.toast[data-id]'); if (t) { openDrawer(t.dataset.id); t.remove(); } });
+$('#win').addEventListener('change', e => { state.f.win = +e.target.value; lastBrief = 0; schedule(); });
+$('#target').innerHTML = Object.entries(TARGETS).map(([k, t]) => `<option value="${k}">${esc(t.name)}</option>`).join('');
+$('#target').value = state.target;
+$('#target').addEventListener('change', e => { state.target = e.target.value; store.set('target', state.target); placeTarget(); });
+$('#sound').addEventListener('click', () => {
+  state.sound = !state.sound;
+  const b = $('#sound'); b.setAttribute('aria-pressed', state.sound); b.textContent = state.sound ? 'Suara alert: nyala' : 'Suara alert: mati';
+  beep();
+});
+function applyCalm(on) {
+  state.calm = on; store.set('calm', on);
+  document.documentElement.classList.toggle('calm', on);
+  $('#calm').checked = on;
+  if (on && arcLayer) arcLayer.clearLayers();
+}
+$('#calm').addEventListener('change', e => applyCalm(e.target.checked));
+applyCalm(state.calm);
+// Stats card tabs (one panel visible at a time; arrow keys switch tabs)
+const TABS = ['spark', 'cty', 'owasp', 'cve'];
+function selectTab(k, focus) {
+  for (const t of TABS) {
+    const on = t === k, b = $('#tab-' + t);
+    b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; $('#pane-' + t).hidden = !on;
+  }
+  if (focus) $('#tab-' + k).focus();
+  store.set('statTab', k);
+}
+document.querySelectorAll('.tabs [role=tab]').forEach(b => {
+  const k = b.id.slice(4);
+  b.addEventListener('click', () => selectTab(k));
+  b.addEventListener('keydown', ev => {
+    if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+    ev.preventDefault();
+    const i = TABS.indexOf(k);
+    selectTab(TABS[(i + (ev.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length], true);
+  });
+});
+selectTab(TABS.includes(store.get('statTab', 'spark')) ? store.get('statTab', 'spark') : 'spark');
+const settings = $('#settings');
+$('#openSettings').addEventListener('click', () => settings.showModal());
+$('#closeSettings').addEventListener('click', () => settings.close());
+$('#briefBtn').addEventListener('click', () => { const li = $('#queue li[data-id]'); if (li) openDrawer(li.dataset.id); });
+const help = $('#help');
+
+let surfaceColor = '#10172a';
+function applyTheme(t) {
+  if (!['midnight', 'neon', 'ocean', 'graphite'].includes(t)) t = 'midnight';
+  document.documentElement.dataset.theme = t;
+  store.set('theme', t);
+  document.querySelectorAll('.themes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.theme === t));
+  surfaceColor = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || surfaceColor;
+  schedule();
+}
+document.querySelectorAll('.themes button').forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.theme)));
+applyTheme(store.get('theme', 'midnight'));
+$('#openHelp').addEventListener('click', () => help.showModal());
+$('#closeHelp').addEventListener('click', () => help.close());
+
+window.cviem = { ingest, state };
+
+/* =====================================================================
+   Boot
+   ===================================================================== */
+initMap();
+seed();
+render();
+setRunning(true);
+setInterval(renderSpark, 15000);
+const tickClock = () => { $('#clock').textContent = new Date().toLocaleTimeString(); };
+tickClock(); setInterval(tickClock, 1000);
+if (!store.get('seenHelp', false)) { store.set('seenHelp', true); setTimeout(() => help.showModal(), 700); }
+})();
+</script>
+</body>
+</html>
