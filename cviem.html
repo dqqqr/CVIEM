@@ -497,7 +497,7 @@ html.calm *,html.calm *::before,html.calm *::after{animation:none!important;tran
 </main>
 
 <div id="scrim"></div>
-<aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="drTitle" aria-hidden="true"></aside>
+<aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="drTitle" aria-hidden="true" inert></aside>
 
 <dialog id="help">
   <div class="dlg">
@@ -992,12 +992,21 @@ function addEvent(ev) {
   }
 }
 
-function ingest(input) {
+function ingestEvents(input) {
   const list = Array.isArray(input) ? input : [input];
   const added = [];
   for (const r of list) { if (r && typeof r === 'object') { const e = buildEvent(r); addEvent(e); added.push(e); } }
-  if (added.length) { live(added.slice(-15)); schedule(); }
-  return added.length;
+  let widened = false;
+  if (added.length) { widened = revealIngested(added); live(added.slice(-15)); schedule(); }
+  return { added, widened };
+}
+function ingest(input) { return ingestEvents(input).added.length; }
+// Ingested logs can be older than the selected time window. Switch to "Semua" so they don't silently disappear.
+function revealIngested(added) {
+  const win = state.f.win, now = Date.now();
+  if (!win || !added.some(e => now - e.ts > win)) return false;
+  state.f.win = 0; $('#win').value = '0'; lastBrief = 0; flashViewbar();
+  return true;
 }
 
 /* =====================================================================
@@ -1715,7 +1724,7 @@ function openDrawer(id, refresh) {
       <button class="btn" id="ipLogs">All logs from this IP</button>
     </div>
   `;
-  $('#drawer').classList.add('on'); $('#drawer').setAttribute('aria-hidden', 'false');
+  $('#drawer').classList.add('on'); $('#drawer').setAttribute('aria-hidden', 'false'); $('#drawer').inert = false;
   $('#scrim').classList.add('on');
   if (refresh) { (keepId && document.getElementById(keepId) || $('#closeDrawer')).focus(); }
   else { $('#drawer').scrollTop = 0; $('#closeDrawer').focus(); }
@@ -1724,7 +1733,7 @@ function openDrawer(id, refresh) {
 function closeDrawer() {
   if (!state.selected) return;
   state.selected = null;
-  $('#drawer').classList.remove('on'); $('#drawer').setAttribute('aria-hidden', 'true');
+  $('#drawer').classList.remove('on'); $('#drawer').setAttribute('aria-hidden', 'true'); $('#drawer').inert = true;
   $('#scrim').classList.remove('on');
   // The table re-renders often, so find the same row again by its id if the old node is gone.
   let back = drawerReturn;
@@ -1888,9 +1897,9 @@ $('#doIngest').addEventListener('click', () => {
     const list = parseLogs($('#ingestText').value);
     if (!list.length) return status('Tidak ada event untuk di-ingest.');
     if ($('#pauseOnIngest').checked) setRunning(false);
-    const n = ingest(list);
-    status(`${n} event berhasil di-ingest.`);
-    actionToast(`${n} event masuk`, 'Lihat hasilnya di threat log dan peta.');
+    const { added, widened } = ingestEvents(list), n = added.length;
+    status(`${n} event berhasil di-ingest.${widened ? ' Rentang waktu diubah ke "Semua" karena sebagian event lebih lama dari rentang sebelumnya.' : ''}`);
+    actionToast(`${n} event masuk`, widened ? 'Rentang waktu diubah ke "Semua" supaya event lama terlihat.' : 'Lihat hasilnya di threat log dan peta.');
   } catch (err) { status(err.message); }
 });
 let ws = null;
