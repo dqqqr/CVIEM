@@ -6,7 +6,6 @@
    ===================================================================== */
 let map = null, heat = null, dots = null, tiles = null;
 const markers = new Map();
-// Esri gray canvas basemaps: dark for the dark themes, light for the Light theme.
 const basemapUrl = shade => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${shade}_Gray_Base/MapServer/tile/{z}/{y}/{x}`;
 function setBasemap() {
   if (!map) return;
@@ -147,7 +146,6 @@ function toast(e) {
 function infoToast(title, body) {
   showToast(`<div class="t1"><span class="sev" style="--c:var(--accent)">Surge</span></div><div class="t2">${esc(title)}</div><div class="t3">${esc(body)}</div>`, 'var(--accent)', null);
 }
-// Feedback for user actions, with an Undo button when the action can be reversed.
 function actionToast(title, body, undo) {
   showToast(`<div class="t1"><span class="sev" style="--c:var(--good)">Selesai</span></div><div class="t2">${esc(title)}</div><div class="t3">${esc(body)}</div>${undo ? '<button class="btn undo">Undo</button>' : ''}`, 'var(--good)', null, undo);
 }

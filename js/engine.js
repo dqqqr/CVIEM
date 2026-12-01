@@ -96,7 +96,6 @@ function buildEvent(r) {
     cat,
     sim: !!r._sim,
   };
-  // geo
   let lat = num(r.lat), lon = num(r.lon ?? r.lng);
   const cc = r.country && String(r.country).length === 2 ? String(r.country).toUpperCase() : (r.cc || null);
   const known = state.ips.get(ip);

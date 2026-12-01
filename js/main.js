@@ -90,7 +90,6 @@ document.querySelectorAll('.seg button[data-layer]').forEach(b => b.addEventList
   state.layers[k] ? layer.addTo(map) : map.removeLayer(layer);
 }));
 
-// tooltip
 const tip = $('#tip');
 document.addEventListener('mousemove', ev => {
   const el = ev.target.closest && ev.target.closest('[data-tip]');
@@ -114,7 +113,6 @@ document.addEventListener('focusin', ev => {
 });
 document.addEventListener('focusout', () => tip.classList.remove('on'));
 
-// ingest dialog
 const dlg = $('#ingest');
 const status = m => { $('#ingestStatus').textContent = m; };
 $('#openIngest').addEventListener('click', () => { status(''); dlg.showModal(); });
@@ -220,7 +218,6 @@ function applyTheme(t) {
   schedule();
 }
 document.querySelectorAll('.themes button').forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.theme)));
-// First visit: follow the OS light/dark setting instead of forcing dark.
 applyTheme(store.get('theme', matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'slate'));
 $('#openHelp').addEventListener('click', () => help.showModal());
 $('#closeHelp').addEventListener('click', () => help.close());

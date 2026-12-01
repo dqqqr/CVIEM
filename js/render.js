@@ -4,7 +4,6 @@
 /* =====================================================================
    Rendering
    ===================================================================== */
-// One line-icon set (1.75 stroke, currentColor) instead of unicode glyphs.
 const svgIcon = d => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
   x: svgIcon('<path d="M6 6l12 12M18 6L6 18"/>'),
@@ -176,7 +175,7 @@ function updateBars(box, rows, fmtTip, dataFor, total) {
 
 const pct = (part, whole) => whole ? Math.round(part / whole * 100) : 0;
 const DEFAULT_WIN = 1800000;
-// Tells the user exactly what the map, log and charts are showing (visibility + mapping).
+// Tells the user exactly what the map, log and charts are showing.
 function renderScope() {
   const f = state.f, parts = [];
   parts.push(f.important ? '<b>skor &ge; 70</b>' : 'semua skor');
@@ -192,10 +191,9 @@ function resetFilters() {
   lastBrief = 0; schedule();
 }
 function flashViewbar() { const v = $('#viewbar'); v.classList.add('flash'); setTimeout(() => v.classList.remove('flash'), 700); }
-// Percentage tile: big "12%", a fill bar, and the raw count underneath.
 function setPct(id, part, whole, unit, bump) {
   setNum(id, pct(part, whole), bump, '%');
-  $('#' + id + 'Bar').style.setProperty('--p', whole ? part / whole : 0); // scaleX, not width, so it stays on the GPU
+  $('#' + id + 'Bar').style.setProperty('--p', whole ? part / whole : 0);
   $('#' + id + 'Hint').textContent = `${part.toLocaleString()} of ${whole.toLocaleString()} ${unit}`;
 }
 function setNum(id, v, bump, suffix = '') {
@@ -203,7 +201,6 @@ function setNum(id, v, bump, suffix = '') {
   const from = +(el.dataset.v || 0);
   if (from === v) return;
   el.dataset.v = v;
-  // Live numbers update in place: they change every second or so and people read them, so no count-up.
   el.textContent = v.toLocaleString() + suffix;
 }
 

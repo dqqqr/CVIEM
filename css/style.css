@@ -108,7 +108,6 @@ label.inline{display:flex;align-items:center;gap:8px;color:var(--text-2);font-si
 
 /* ---------- layout ---------- */
 main{padding:16px 20px 32px;max-width:1600px;margin:0 auto}
-/* KPIs read as one status strip (columns split by hairlines), not four separate hero cards. */
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
 .kpi{position:relative;padding:12px 16px;min-width:0;transition:background-color .3s ease}
 .kpi+.kpi{border-left:1px solid var(--border)}
@@ -259,7 +258,6 @@ tbody tr:focus .open-cue{color:var(--accent)}
 .brief .btn{flex:none}
 
 /* ---------- drawer ---------- */
-/* Edge drawer: drawer curve, 400ms in, 250ms out (exits are faster than entrances). Scrim shares the timing. */
 #scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .25s var(--ease-out);z-index:1500}
 #scrim.on{opacity:1;pointer-events:auto;transition-duration:.4s}
 #drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100vw);background:var(--surface);border-left:1px solid var(--border-strong);box-shadow:var(--shadow);
@@ -313,7 +311,7 @@ details.more>.body{padding:4px 12px 12px}
   border-top:1px solid var(--border)}
 
 /* ---------- dialogs ---------- */
-/* Modals: 250ms fade + scale from .96, centred origin. @starting-style gives the entry; allow-discrete keeps the exit. */
+/* allow-discrete lets the closing dialog fade out before it is hidden */
 dialog{background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--radius);padding:0;width:min(720px,calc(100vw - 32px));box-shadow:var(--shadow);
   overscroll-behavior:contain;opacity:0;transform:scale(.96);
   transition:opacity .2s var(--ease-out),transform .2s var(--ease-out),overlay .2s allow-discrete,display .2s allow-discrete}
@@ -356,8 +354,7 @@ th[data-tip]{text-decoration:underline dotted var(--muted);text-underline-offset
 
 /* ---------- toasts ---------- */
 #toasts{position:fixed;bottom:16px;right:16px;z-index:1700;display:flex;flex-direction:column-reverse;gap:8px;width:min(340px,calc(100vw - 32px));pointer-events:none}
-/* Toasts: transitions (not keyframes) so rapid arrivals stay interruptible; 400ms ease in from the bottom edge,
-   200ms out the same way. */
+/* transitions, not keyframes, so toasts arriving in quick succession stay interruptible */
 .toast{pointer-events:auto;background:var(--surface);border:1px solid color-mix(in srgb,var(--c) 40%,var(--border-strong));border-radius:var(--radius);padding:12px;
   box-shadow:var(--shadow);cursor:pointer;position:relative;overflow:hidden;
   transition:opacity .4s ease,transform .4s ease}
