@@ -17,7 +17,7 @@ Built as a group project for the Human & Computer Interaction course at BINUS Un
 
 ## Running it
 
-There is nothing to install or build. Download `cviem.html` and open it in a browser (Chrome, Edge or Firefox).
+There is nothing to install or build. Download or clone the whole repository and open `cviem.html` in a browser (Chrome, Edge or Firefox), or use Live Server in VS Code. Keep the `css/` and `js/` folders next to `cviem.html`, because the page loads its styles and scripts from them.
 
 The map, heatmap and fonts load from a CDN, so the page needs an internet connection. Offline, the map shows a short notice, and the log, scoring and mitigation still work.
 
@@ -82,9 +82,24 @@ Accepted fields: `ts`, `src_ip`, `lat`, `lon`, `country` (ISO-2 code), `city`, `
 
 Known CVEs are filled in automatically from the built-in catalog (CVSS, KEV status, OWASP category and mitigation). From the browser console you can also call `window.cviem.ingest(eventOrArray)`.
 
+## Project structure
+
+```
+cviem.html        page layout and dialogs
+css/style.css     all styling, including the four color themes
+js/data.js        reference data: OWASP Top 10:2025, MITRE ATT&CK, CVE catalog, cities
+js/engine.js      helpers, app state, event building, priority scoring, simulated feed, filters
+js/map.js         Leaflet map, heatmap, attack arcs, toasts
+js/render.js      KPIs, situation brief, threat log, priority queue, statistics
+js/drawer.js      event detail panel
+js/main.js        event listeners, dialogs, keyboard shortcuts and startup (loaded last)
+```
+
+The scripts are plain `<script>` tags loaded in this order, not ES modules, so the page also works when opened straight from disk.
+
 ## Built with
 
-Plain HTML, CSS and JavaScript in a single file, plus:
+Plain HTML, CSS and JavaScript with no build step, plus:
 
 - [Leaflet](https://leafletjs.com/) 1.9.4 for the map
 - [Leaflet.heat](https://github.com/Leaflet/Leaflet.heat) 0.2.0 for the heatmap

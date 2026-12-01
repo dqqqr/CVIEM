@@ -1,0 +1,250 @@
+// CVIEM - reference data: OWASP Top 10:2025, MITRE ATT&CK, threat/CVE catalog, cities, targets.
+'use strict';
+
+/* =====================================================================
+   Reference data
+   ===================================================================== */
+// OWASP Top 10:2025 (latest edition). SSRF is now part of A01.
+const OWASP_URL = 'https://owasp.org/Top10/2025/';
+const OWASP = {
+  A01:{rank:1,name:'Broken Access Control',fix:[
+    'Deny by default; enforce authorization server-side on every request and every object.',
+    'Allow-list destinations for any server-side URL fetch and block internal ranges / cloud metadata (SSRF is part of A01 in 2025).',
+    'Log access-control failures and alert on repeated attempts from one source.']},
+  A02:{rank:2,name:'Security Misconfiguration',fix:[
+    'Use a repeatable hardened baseline for every environment.',
+    'Remove default accounts, sample apps, unused features and verbose error pages.',
+    'Automatically verify configuration drift.']},
+  A03:{rank:3,name:'Software Supply Chain Failures',fix:[
+    'Keep an inventory / SBOM of every product, component and version you run.',
+    'Patch on an SLA; anything on the CISA KEV list goes first.',
+    'Subscribe to vendor advisories and remove components you no longer use.']},
+  A04:{rank:4,name:'Cryptographic Failures',fix:[
+    'Encrypt sensitive data in transit and at rest with current algorithms.',
+    'Do not rely on a single crypto layer; isolate sensitive internal traffic on the network too.']},
+  A05:{rank:5,name:'Injection',fix:[
+    'Use parameterized queries / safe APIs; never build commands or queries from user input.',
+    'Validate input server-side against allow-lists and encode output for its context.',
+    'Run services with least privilege so a successful injection has limited reach.']},
+  A06:{rank:6,name:'Insecure Design',fix:[
+    'Threat-model risky features such as file upload.',
+    'Store uploads outside the web root and never let them execute.']},
+  A07:{rank:7,name:'Authentication Failures',fix:[
+    'Require MFA, especially for VPN, remote access and admin consoles.',
+    'Throttle failed logins and check passwords against breached-password lists.',
+    'Restrict admin and management interfaces to a dedicated management network.']},
+  A08:{rank:8,name:'Software or Data Integrity Failures',fix:[
+    'Never deserialize untrusted data with native serializers.',
+    'Verify signatures on updates and artifacts; protect CI/CD pipelines.']},
+  A09:{rank:9,name:'Security Logging and Alerting Failures',fix:[
+    'Centralise logs with enough context for forensics.','Alert on suspicious patterns and rehearse incident response.']},
+  A10:{rank:10,name:'Mishandling of Exceptional Conditions',fix:[
+    'Use a global exception handler that returns generic errors and logs details server-side.',
+    'Fail closed: an error must never skip an authorization or validation step.',
+    'Rate-limit and alert on bursts of 5xx errors from one source.']},
+};
+
+const ATTACK = {
+  T1190:'Exploit Public-Facing Application',
+  T1133:'External Remote Services',
+  T1499:'Endpoint Denial of Service',
+  T1110:'Brute Force',
+  T1595:'Active Scanning',
+  T1189:'Drive-by Compromise',
+};
+
+// 2026 CVEs from the CISA Known Exploited Vulnerabilities catalog (v2026.10.04).
+// CVSS base scores from NVD. ransomware = KEV "knownRansomwareCampaignUse: Known".
+// Signatures are descriptive only (no payloads).
+const THREATS = [
+  {key:'cisco-fmc',name:'Cisco Secure FMC deserialization RCE',cve:'CVE-2026-20131',cvss:10.0,kev:true,ransomware:true,owasp:'A08',tech:'T1190',tags:['exploit'],
+   method:'POST',path:'FMC web management interface',port:443,sig:'Serialized Java object sent to the FMC web UI',
+   desc:'Deserialization of untrusted data in the web management interface of Cisco Secure Firewall Management Center lets an unauthenticated remote attacker run Java code as root.',
+   now:['Upgrade FMC / Security Cloud Control to the fixed release in the Cisco security advisory.',
+        'Restrict the FMC web interface to a dedicated management network - it should never face the internet.',
+        'Check FMC for unknown admin accounts and unexpected processes; this bug is used by ransomware groups.'],
+   later:['Treat security-management consoles as tier-0 assets with the fastest patch SLA.']},
+  {key:'sonicwall-ssrf',name:'SonicWall SMA1000 SSRF',cve:'CVE-2026-15409',cvss:10.0,kev:true,ransomware:true,owasp:'A01',tech:'T1190',tags:['exploit'],
+   method:'GET',path:'SMA1000 appliance web endpoint',port:443,sig:'Request parameter pointing the appliance at an internal address',
+   desc:'Server-side request forgery in SonicWall SMA1000 appliances lets an unauthenticated attacker make the appliance send requests to unintended (internal) locations.',
+   now:['Upgrade SMA1000 firmware per the SonicWall PSIRT advisory.',
+        'Restrict the appliance management console to trusted admin IPs.',
+        'Look for outbound connections from the appliance to internal hosts or cloud metadata addresses.'],
+   later:['Segment remote-access appliances so they cannot reach sensitive internal services directly.']},
+  {key:'sdwan',name:'Cisco Catalyst SD-WAN authentication bypass',cve:'CVE-2026-20127',cvss:10.0,kev:true,ransomware:false,owasp:'A07',tech:'T1190',tags:['exploit'],
+   method:'POST',path:'SD-WAN Controller peering service',port:443,sig:'Crafted peering-authentication requests to Controller / Manager',
+   desc:'Broken peering authentication in Cisco Catalyst SD-WAN Controller and Manager lets an unauthenticated attacker log in as a high-privileged internal account and change the SD-WAN fabric via NETCONF.',
+   now:['Follow CISA Emergency Directive 26-03 and CISA\'s Hunt & Hardening Guidance for Cisco SD-WAN devices.',
+        'Upgrade Controller / Manager to the fixed release in the Cisco advisory.',
+        'Audit NETCONF sessions and recent configuration changes for unexpected activity.'],
+   later:['Restrict peering and management ports to known SD-WAN components only.']},
+  {key:'beyondtrust',name:'BeyondTrust RS/PRA command injection',cve:'CVE-2026-1731',cvss:9.8,kev:true,ransomware:true,owasp:'A05',tech:'T1190',tags:['exploit'],
+   method:'POST',path:'Remote Support web interface',port:443,sig:'Shell metacharacters in an unauthenticated request field',
+   desc:'OS command injection in BeyondTrust Remote Support and Privileged Remote Access lets an unauthenticated remote attacker run commands as the site user, leading to full compromise.',
+   now:['Apply the BeyondTrust patch for self-hosted RS / PRA; confirm with BeyondTrust that cloud instances are patched.',
+        'Hunt for unexpected processes started by the site user and for new admin accounts.',
+        'Rotate credentials and secrets stored in the appliance; ransomware groups use this bug.'],
+   later:['Put remote-support portals behind an IP allow-list or SSO gateway.']},
+  {key:'fortisso',name:'Fortinet FortiCloud SSO authentication bypass',cve:'CVE-2026-24858',cvss:9.8,kev:true,ransomware:false,owasp:'A07',tech:'T1190',tags:['exploit'],
+   method:'POST',path:'FortiCloud SSO admin login',port:443,sig:'SSO login from a FortiCloud account not linked to this device',
+   desc:'Authentication bypass in FortiOS, FortiManager, FortiAnalyzer and FortiProxy: an attacker with any FortiCloud account and registered device can log in to other customers\' devices when FortiCloud SSO is enabled.',
+   now:['Upgrade to the fixed releases in the Fortinet PSIRT advisory.',
+        'Until patched, disable FortiCloud SSO administrative login on affected devices.',
+        'Audit admin logins and config changes for unknown FortiCloud accounts.'],
+   later:['Restrict device management interfaces to a dedicated admin network.']},
+  {key:'vcenter',name:'VMware vCenter path traversal RCE',cve:'CVE-2026-59310',cvss:9.8,kev:true,ransomware:true,owasp:'A01',tech:'T1190',tags:['exploit'],
+   method:'GET',path:'vCenter web endpoint',port:443,sig:'Directory-traversal sequence in vCenter request path',
+   desc:'Path traversal in Broadcom VMware vCenter lets an attacker with network access to vCenter execute arbitrary code. Linked to ransomware campaigns.',
+   now:['Apply the Broadcom (VMware) security advisory fix for vCenter.',
+        'Keep vCenter off the internet; allow management only from an admin network.',
+        'Check ESXi hosts for SSH being enabled unexpectedly and for new local accounts.'],
+   later:['Keep offline, immutable backups of VMs - hypervisors are a top ransomware target.']},
+  {key:'drupal-sqli',name:'Drupal Core SQL injection',cve:'CVE-2026-9082',cvss:9.8,kev:true,ransomware:false,owasp:'A05',tech:'T1190',tags:['exploit','web'],
+   method:'POST',path:'Drupal form / API endpoint',port:443,sig:'SQL syntax smuggled through the database abstraction API',
+   desc:'SQL injection in Drupal core via specially crafted requests to the database abstraction API; can lead to privilege escalation and remote code execution.',
+   now:['Update Drupal core to the release in the Drupal security advisory.',
+        'Review the database for new administrator users or changed roles.',
+        'Keep the WAF SQL-injection rules in blocking mode for this site.'],
+   later:[]},
+  {key:'cpanel',name:'cPanel & WHM login authentication bypass',cve:'CVE-2026-41940',cvss:9.8,kev:true,ransomware:true,owasp:'A07',tech:'T1190',tags:['exploit','web'],
+   method:'POST',path:'WHM / cPanel login flow',port:2087,sig:'Login-flow request skipping the password step',
+   desc:'Authentication bypass in the cPanel & WHM and WP2 login flow lets unauthenticated remote attackers get into the control panel.',
+   now:['Update cPanel & WHM / WP2 and confirm the installed build matches the vendor advisory.',
+        'Restrict WHM / cPanel ports (2083, 2087) to admin IPs.',
+        'Review WHM access logs and API tokens for logins you cannot explain.'],
+   later:[]},
+  {key:'langflow',name:'Langflow unauthenticated code injection',cve:'CVE-2026-33017',cvss:9.8,kev:true,ransomware:false,owasp:'A05',tech:'T1190',tags:['exploit','web'],
+   method:'POST',path:'Langflow public flow build API',port:7860,sig:'Unauthenticated request to build a public flow with embedded code',
+   desc:'Code injection in Langflow (AI workflow builder) allows building public flows - and running code - without authentication.',
+   now:['Upgrade Langflow to the fixed release.',
+        'Do not expose Langflow to the internet; put it behind authentication.',
+        'Rotate API keys and credentials stored in flows (LLM provider keys, database passwords).'],
+   later:['Inventory internal AI / LLM tooling - it is a fast-growing target in 2026.']},
+  {key:'spbuilder',name:'SP Page Builder unrestricted file upload',cve:'CVE-2026-48908',cvss:9.8,kev:true,ransomware:false,owasp:'A06',tech:'T1190',tags:['exploit','web'],
+   method:'POST',path:'Joomla SP Page Builder upload handler',port:443,sig:'Unauthenticated upload of a file with a PHP extension',
+   desc:'JoomShaper SP Page Builder (Joomla) lets unauthenticated users upload arbitrary files, leading to PHP code execution.',
+   now:['Update SP Page Builder to the fixed version.',
+        'Block PHP execution in upload directories in the web-server config.',
+        'Scan the web root for recently added .php files (web shells).'],
+   later:[]},
+  {key:'panos-vpn',name:'PAN-OS GlobalProtect VPN auth bypass',cve:'CVE-2026-0257',cvss:9.1,kev:true,ransomware:true,owasp:'A07',tech:'T1133',tags:['exploit'],
+   method:'POST',path:'GlobalProtect portal / gateway',port:443,sig:'VPN session set up without a completed authentication',
+   desc:'Authentication bypass in Palo Alto Networks PAN-OS lets attackers establish an unauthorized VPN connection. Linked to ransomware campaigns.',
+   now:['Upgrade PAN-OS to the fixed version in the Palo Alto Networks advisory.',
+        'Look for GlobalProtect sessions with no matching successful login and terminate them.',
+        'Rotate credentials for any user whose VPN session looks suspicious.'],
+   later:['Require certificate + MFA for VPN access.']},
+  {key:'sharepoint',name:'SharePoint Server deserialization RCE',cve:'CVE-2026-45659',cvss:8.8,kev:true,ransomware:true,owasp:'A08',tech:'T1190',tags:['exploit','web'],
+   method:'POST',path:'SharePoint web service',port:443,sig:'Serialized .NET payload in an authenticated SharePoint request',
+   desc:'Deserialization of untrusted data in Microsoft SharePoint Server lets an authenticated attacker execute code over the network.',
+   now:['Install the Microsoft security update for your SharePoint Server version.',
+        'If compromise is suspected, rotate the ASP.NET machine keys and restart IIS after patching.',
+        'The attacker needs an account: review recently created or unusually active SharePoint accounts.'],
+   later:['Enable AMSI integration and endpoint protection on SharePoint servers.']},
+  {key:'tomcat-enc',name:'Apache Tomcat EncryptInterceptor bypass',cve:'CVE-2026-34486',cvss:7.5,kev:true,ransomware:false,owasp:'A04',tech:'T1190',tags:['exploit'],
+   method:'TCP',path:'Tomcat cluster replication channel',port:4000,sig:'Unencrypted message accepted on an EncryptInterceptor-protected channel',
+   desc:'Missing encryption of sensitive data in Apache Tomcat allows the EncryptInterceptor to be bypassed; can be chained with CVE-2025-24813.',
+   now:['Upgrade Apache Tomcat to the fixed release.',
+        'Make sure CVE-2025-24813 is also patched and the default servlet is read-only.',
+        'Keep cluster replication traffic on an isolated network, not the internet.'],
+   later:[]},
+  {key:'netscaler-dos',name:'Citrix NetScaler memory-buffer DoS',cve:'CVE-2026-88779',cvss:7.5,kev:true,ransomware:false,owasp:'A03',tech:'T1499',tags:['exploit','scan'],
+   method:'GET',path:'NetScaler Gateway / AAA virtual server',port:443,sig:'Malformed request crashing the packet engine',
+   desc:'Improper restriction of operations within a memory buffer in NetScaler ADC and Gateway can be used to cause a denial of service.',
+   now:['Upgrade NetScaler ADC / Gateway to the fixed build in Citrix\'s security bulletin.',
+        'Alert on appliance restarts or crash loops.',
+        'Collect forensic triage data before patching if the device was exposed (see the CISA KEV notes).'],
+   later:['Put remote-access gateways behind DDoS protection.']},
+  // ---- non-CVE behaviours ----
+  {key:'sqli',name:'SQL injection probe',cve:null,cvss:null,kev:false,owasp:'A05',tech:'T1190',sev:'high',tags:['web'],
+   method:'GET',path:'/products?id=…',port:443,sig:'Boolean / UNION-based SQL syntax in query parameter',
+   desc:'Automated probing of a parameter for SQL injection. No CVE - targets your own application code.',
+   now:['Check the targeted parameter in the app: confirm it uses parameterized queries.','Look for database errors returned to the client for this source.','Keep the WAF SQLi rule in blocking mode.'],
+   later:[]},
+  {key:'xss',name:'Reflected XSS attempt',cve:null,cvss:null,kev:false,owasp:'A05',tech:'T1189',sev:'medium',tags:['web'],
+   method:'GET',path:'/search?q=…',port:443,sig:'Script / event-handler markup in query string',
+   desc:'Attempt to reflect script into a page so it runs in a victim\'s browser.',
+   now:['Verify output encoding on the reflected parameter.','Deploy a Content-Security-Policy that blocks inline script.','Mark session cookies HttpOnly and SameSite.'],
+   later:[]},
+  {key:'ssrf',name:'SSRF to cloud metadata service',cve:null,cvss:null,kev:false,owasp:'A01',tech:'T1190',sev:'high',tags:['web'],
+   method:'POST',path:'/api/fetch-preview',port:443,sig:'URL parameter pointing at link-local metadata address',
+   desc:'Attempt to make the server fetch internal URLs (e.g. instance metadata) to steal cloud credentials.',
+   now:['Block 169.254.169.254 and internal ranges from the app tier.','Require IMDSv2 (token-based) on cloud instances.','Allow-list destinations for the URL-fetch feature.'],
+   later:[]},
+  {key:'deser',name:'Java deserialization gadget payload',cve:null,cvss:null,kev:false,owasp:'A08',tech:'T1190',sev:'high',tags:['web'],
+   method:'POST',path:'/invoker/readonly',port:8080,sig:'Serialized Java object stream (AC ED 00 05) in body',
+   desc:'Serialized object sent to an endpoint that may deserialize untrusted data, a common route to remote code execution.',
+   now:['Identify which component accepts serialized objects on this endpoint and disable it if unused.','Apply a deserialization filter (JEP 290) with a strict allow-list.'],
+   later:[]},
+  {key:'errfuzz',name:'Error-handling fuzzing (stack-trace leak)',cve:null,cvss:null,kev:false,owasp:'A10',tech:'T1190',sev:'medium',tags:['web','scan'],
+   method:'POST',path:'/api/*',port:443,sig:'Malformed / oversized input triggering 500 errors with stack traces',
+   desc:'Fuzzing that tries to break the app into an error state - to leak internals, or to find code that "fails open" and skips checks.',
+   now:['Confirm the app returns generic error pages (no stack traces).','Check that the failing endpoints still enforce authorization when they error.'],
+   later:[]},
+  {key:'adminbrowse',name:'Forced browsing to admin panel',cve:null,cvss:null,kev:false,owasp:'A01',tech:'T1190',sev:'medium',tags:['web','scan'],
+   method:'GET',path:'/admin/',port:443,sig:'Unauthenticated access to administrative routes',
+   desc:'Attempts to reach administrative pages directly without authentication.',
+   now:['Confirm admin routes return 401/403 without a session.','Restrict admin paths to VPN / internal IPs.'],
+   later:[]},
+  {key:'credstuff',name:'Credential stuffing on login',cve:null,cvss:null,kev:false,owasp:'A07',tech:'T1110',sev:'medium',tags:['brute'],
+   method:'POST',path:'/api/auth/login',port:443,sig:'High-rate login attempts with many distinct usernames',
+   desc:'Automated logins using username/password pairs leaked from other breaches.',
+   now:['Rate-limit and add progressive delays per IP and per account.','Challenge (CAPTCHA / bot check) after repeated failures.','Alert on any successful login from this source and force a password reset for that account.'],
+   later:[]},
+  {key:'sshbrute',name:'SSH password brute force',cve:null,cvss:null,kev:false,owasp:null,tech:'T1110',sev:'medium',tags:['brute'],
+   method:'SSH',path:'auth password',port:22,sig:'Repeated failed password authentications',
+   desc:'Dictionary attack against SSH password authentication.',
+   now:['Disable password auth; use keys only (PasswordAuthentication no).','Enable fail2ban or equivalent.','Restrict port 22 to known IPs or a bastion.'],
+   later:['Require MFA on bastion hosts.']},
+  {key:'direnum',name:'Content / directory enumeration',cve:null,cvss:null,kev:false,owasp:'A02',tech:'T1595',sev:'low',tags:['scan'],
+   method:'GET',path:'/.env, /backup.zip, /.git/config …',port:443,sig:'Burst of 404s from wordlist scanning',
+   desc:'Reconnaissance looking for exposed configuration, backups and source control files.',
+   now:['Verify none of the probed paths return 200.','Disable directory listing.','Rate-limit bursts of 404s per source.'],
+   later:[]},
+  {key:'portscan',name:'TCP port scan',cve:null,cvss:null,kev:false,owasp:null,tech:'T1595',sev:'low',tags:['scan'],
+   method:'TCP',path:'SYN sweep',port:0,sig:'SYN packets to many ports in a short window',
+   desc:'Reconnaissance of which services are exposed.',
+   now:['Confirm only intended ports are open (compare against your exposure inventory).','Default-deny inbound at the firewall.'],
+   later:['Auto-ban persistent scanners at the edge.']},
+];
+const CATALOG = Object.fromEntries(THREATS.map(t => [t.key, t]));
+const CATALOG_BY_CVE = Object.fromEntries(THREATS.filter(t => t.cve).map(t => [t.cve, t]));
+
+const CITIES = [
+  ['Beijing','China','CN',39.90,116.40,8],['Shanghai','China','CN',31.23,121.47,6],
+  ['Moscow','Russia','RU',55.75,37.62,7],['Saint Petersburg','Russia','RU',59.93,30.34,3],
+  ['Ashburn','United States','US',39.04,-77.49,6],['San Jose','United States','US',37.34,-121.89,3],['Chicago','United States','US',41.88,-87.63,2],
+  ['Amsterdam','Netherlands','NL',52.37,4.90,5],['Frankfurt','Germany','DE',50.11,8.68,4],
+  ['London','United Kingdom','GB',51.51,-0.13,2],['Paris','France','FR',48.86,2.35,2],
+  ['Bucharest','Romania','RO',44.43,26.10,3],['Kyiv','Ukraine','UA',50.45,30.52,2],
+  ['Istanbul','Turkey','TR',41.01,28.98,2],['Tehran','Iran','IR',35.69,51.39,3],
+  ['Mumbai','India','IN',19.08,72.88,4],['Singapore','Singapore','SG',1.35,103.82,3],
+  ['Jakarta','Indonesia','ID',-6.21,106.85,3],['Hanoi','Vietnam','VN',21.03,105.85,4],['Ho Chi Minh City','Vietnam','VN',10.82,106.63,2],
+  ['Seoul','South Korea','KR',37.57,126.98,3],['Tokyo','Japan','JP',35.68,139.69,2],['Hong Kong','Hong Kong','HK',22.32,114.17,3],
+  ['São Paulo','Brazil','BR',-23.55,-46.63,4],['Lagos','Nigeria','NG',6.52,3.38,2],
+  ['Johannesburg','South Africa','ZA',-26.20,28.05,1],['Sydney','Australia','AU',-33.87,151.21,1],['Mexico City','Mexico','MX',19.43,-99.13,1],
+].map(([city,country,cc,lat,lon,weight]) => ({city,country,cc,lat,lon,weight}));
+const CENTROIDS = {};
+for (const c of CITIES) if (!CENTROIDS[c.cc]) CENTROIDS[c.cc] = c;
+
+const NETS = ['Hosting / VPS','Residential ISP','Cloud provider','Mobile carrier','Tor exit node','Bulletproof hosting'];
+const SEV_BASE = {critical:65, high:50, medium:35, low:15, info:5};
+const TIER_COLOR = {critical:'#ff4d5e', high:'#ff8a4c', medium:'#ffc53d', low:'#8a94b8'};
+const IMPORTANT = 70;
+
+const TARGETS = {
+  sg:{name:'Singapore', lat:1.29, lon:103.85},
+  jkt:{name:'Jakarta', lat:-6.2, lon:106.82},
+  fra:{name:'Frankfurt', lat:50.11, lon:8.68},
+  iad:{name:'US-East (Virginia)', lat:38.95, lon:-77.45},
+  lon:{name:'London', lat:51.5, lon:-0.12},
+  tyo:{name:'Tokyo', lat:35.68, lon:139.69},
+  syd:{name:'Sydney', lat:-33.87, lon:151.21},
+  gru:{name:'São Paulo', lat:-23.55, lon:-46.63},
+};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('cviem.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('cviem.' + k, JSON.stringify(v)); } catch {} },
+};
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionOff = () => reduceMotion || state.calm;
