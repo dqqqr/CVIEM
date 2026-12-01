@@ -267,6 +267,9 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .toast .t1{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--text-2)}
 .toast .t2{font-weight:600;margin:3px 0 2px}
 .toast .t3{font-size:12px;color:var(--text-2)}
+.toast.more{padding:7px 12px;text-align:center;border-left-width:1px;border-style:dashed}
+.toast.more .t2{margin:0;font-size:13px}
+.toast.more .t3{font-size:11px}
 .toast .life{position:absolute;left:0;bottom:0;height:2px;background:var(--c);animation:life 6s linear forwards}
 @keyframes toastin{from{opacity:0;transform:translateX(40px)}}
 @keyframes toastout{to{opacity:0;transform:translateX(40px)}}

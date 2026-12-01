@@ -143,9 +143,37 @@ function infoToast(title, body) {
 function actionToast(title, body, undo) {
   showToast(`<div class="t1"><span class="sev" style="--c:var(--good)">Selesai</span></div><div class="t2">${esc(title)}</div><div class="t3">${esc(body)}</div>${undo ? '<button class="btn undo">Undo</button>' : ''}`, 'var(--good)', null, undo);
 }
+// At most MAX_TOASTS show at once; older ones fold into a single "+N more" toast.
+const MAX_TOASTS = 3;
+let moreCount = 0, moreEl = null, moreTimer = null;
+function bumpMore() {
+  const box = $('#toasts');
+  moreCount++;
+  if (!moreEl || !moreEl.isConnected) {
+    moreEl = document.createElement('div');
+    moreEl.className = 'toast more'; moreEl.style.setProperty('--c', 'var(--text-2)');
+    moreEl.title = 'Click to clear all notifications';
+    moreEl.addEventListener('click', ev => {
+      ev.stopPropagation();
+      box.querySelectorAll('.toast').forEach(t => t.remove());
+      clearTimeout(moreTimer); moreCount = 0; moreEl = null;
+    });
+    moreEl.addEventListener('mouseenter', () => clearTimeout(moreTimer));
+    moreEl.addEventListener('mouseleave', () => { moreTimer = setTimeout(dropMore, 2500); });
+  }
+  moreEl.innerHTML = `<div class="t2">+${moreCount} more notification${moreCount > 1 ? 's' : ''}</div><div class="t3">Click to clear all</div>`;
+  box.append(moreEl); // last child = top of the column-reverse stack
+  clearTimeout(moreTimer); moreTimer = setTimeout(dropMore, 6000);
+}
+function dropMore() {
+  if (!moreEl) return;
+  const el = moreEl; moreEl = null; moreCount = 0;
+  el.classList.add('out'); setTimeout(() => el.remove(), 300);
+}
 function showToast(html, color, id, undo) {
   const box = $('#toasts');
-  while (box.children.length >= 3) box.lastElementChild.remove();
+  const live = () => box.querySelectorAll('.toast:not(.more):not(.out)');
+  while (live().length >= MAX_TOASTS) { const old = live(); old[old.length - 1].remove(); bumpMore(); }
   const el = document.createElement('div');
   el.className = 'toast'; el.style.setProperty('--c', color);
   if (id) el.dataset.id = id;
