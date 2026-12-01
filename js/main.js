@@ -208,17 +208,20 @@ $('#closeSettings').addEventListener('click', () => settings.close());
 $('#briefBtn').addEventListener('click', () => { const li = $('#queue li[data-id]'); if (li) openDrawer(li.dataset.id); });
 const help = $('#help');
 
-let surfaceColor = '#10172a';
+let surfaceColor = '#11161d';
+const THEMES = ['slate', 'graphite', 'light'];
 function applyTheme(t) {
-  if (!['midnight', 'neon', 'ocean', 'graphite'].includes(t)) t = 'midnight';
+  if (!THEMES.includes(t)) t = 'slate'; // older saved themes (midnight, neon, ocean) fall back to Slate
   document.documentElement.dataset.theme = t;
   store.set('theme', t);
   document.querySelectorAll('.themes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.theme === t));
   surfaceColor = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || surfaceColor;
+  setBasemap();
   schedule();
 }
 document.querySelectorAll('.themes button').forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.theme)));
-applyTheme(store.get('theme', 'midnight'));
+// First visit: follow the OS light/dark setting instead of forcing dark.
+applyTheme(store.get('theme', matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'slate'));
 $('#openHelp').addEventListener('click', () => help.showModal());
 $('#closeHelp').addEventListener('click', () => help.close());
 

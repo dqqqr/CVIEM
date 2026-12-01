@@ -38,12 +38,12 @@ function openDrawer(id, refresh) {
   const more = (k, title, hint, body) => `<details class="more" data-k="${k}"${openDetails.includes(k) ? ' open' : ''}><summary>${title}<span class="muted">${hint}</span></summary><div class="body">${body}</div></details>`;
   $('#drawer').innerHTML = `
     <div class="dr-head">
-      <div><div class="eyebrow">Event #${e.id} · ${new Date(e.ts).toLocaleString()}${e.sim ? ' · simulasi' : ''}</div><h3 id="drTitle">${esc(e.name)}</h3></div>
-      <button class="x" id="closeDrawer" aria-label="Tutup detail (Esc)">&times;</button>
+      <div><h3 id="drTitle">${esc(e.name)}</h3><div class="dr-meta">Event #${e.id} · ${new Date(e.ts).toLocaleString()}${e.sim ? ' · simulasi' : ''}</div></div>
+      <button class="x" id="closeDrawer" aria-label="Tutup detail (Esc)">${ICON.x}</button>
     </div>
     <div class="score-row">
       <div class="score-big num" style="--c:${c}">${e.score}</div>
-      <div>${sevBadge(e.tier)}<div style="margin-top:4px">${actionLabel(e)}</div><div class="muted" style="font-size:12px;margin-top:2px">skor prioritas / 100</div></div>
+      <div>${sevBadge(e.tier)}<div class="score-meta">${actionLabel(e)}</div><div class="score-meta note">skor prioritas / 100</div></div>
     </div>
     <div class="dr-chips">
       ${e.cve ? `<span class="tag mono">${esc(e.cve)}</span><span class="tag num">CVSS ${e.cvss != null ? e.cvss.toFixed(1) : 'n/a'}</span>` : '<span class="tag">Tanpa CVE</span>'}
@@ -56,8 +56,8 @@ function openDrawer(id, refresh) {
 
     ${more('why', `Kenapa skornya ${e.score}?`, `${e.parts.length} faktor`, `
       <div class="why">
-        ${e.parts.map(([l, p]) => `<div class="w"><span>${esc(l)}</span><span class="t"><i style="width:${Math.abs(p)/maxPart*100}%;${p < 0 ? 'background:var(--good)' : ''}"></i></span><span class="p num">${p < 0 ? '&minus;' : '+'}${Math.round(Math.abs(p)*10)/10}</span></div>`).join('')}
-        <div class="w" style="border-top:1px solid var(--grid);padding-top:6px"><b>Total (maks. 100)</b><span></span><b class="p num">${e.score}</b></div>
+        ${e.parts.map(([l, p]) => `<div class="w"><span>${esc(l)}</span><span class="t"><i${p < 0 ? ' class="neg"' : ''} style="width:${Math.abs(p)/maxPart*100}%"></i></span><span class="p num">${p < 0 ? '&minus;' : '+'}${Math.round(Math.abs(p)*10)/10}</span></div>`).join('')}
+        <div class="w total"><b>Total (maks. 100)</b><span></span><b class="p num">${e.score}</b></div>
       </div>`)}
 
     ${more('cls', 'Klasifikasi', 'CVE · OWASP · ATT&amp;CK', `
@@ -83,8 +83,8 @@ function openDrawer(id, refresh) {
       </dl>`)}
 
     ${more('what', 'Apa yang terjadi', 'request &amp; signature', `
-      <div style="font-size:13.5px">${esc(e.desc || 'Tidak ada deskripsi.')}</div>
-      ${(e.method || e.path || e.sig) ? `<div class="req mono">${esc(e.method)} ${esc(e.path)}${e.port ? ` <span class="muted">:${esc(e.port)}</span>` : ''}${e.sig ? `<div class="muted" style="margin-top:4px;font-family:system-ui,sans-serif">Signature: ${esc(e.sig)}</div>` : ''}</div>` : ''}`)}
+      <div class="desc">${esc(e.desc || 'Tidak ada deskripsi.')}</div>
+      ${(e.method || e.path || e.sig) ? `<div class="req mono">${esc(e.method)} ${esc(e.path)}${e.port ? ` <span class="muted">:${esc(e.port)}</span>` : ''}${e.sig ? `<div class="muted" style="margin-top:4px;font-family:var(--sans)">Signature: ${esc(e.sig)}</div>` : ''}</div>` : ''}`)}
 
     ${mit.later.length ? more('later', 'Hardening - cegah terulang', `${mit.later.length} langkah`, `<ul class="steps">${mit.later.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`) : ''}
 

@@ -33,7 +33,7 @@ By default the dashboard runs on a simulated attack feed so there is always some
 - **Block IP** and **Acknowledge** actions, both with Undo.
 - **Statistics** card with tabs for events per minute, top countries, OWASP Top 10:2025 categories and CVEs. Clicking a bar filters the dashboard.
 - **Ingest** your own logs as JSON or NDJSON (paste or upload), or connect a WebSocket stream.
-- Four color themes and a calm mode that turns off attack-line animations and blinking.
+- Three color themes (Slate, Graphite, Light) and a calm mode that turns off attack-line animations and blinking.
 
 ### How the priority score works
 
@@ -86,7 +86,7 @@ Known CVEs are filled in automatically from the built-in catalog (CVSS, KEV stat
 
 ```
 cviem.html        page layout and dialogs
-css/style.css     all styling, including the four color themes
+css/style.css     all styling, including the three color themes
 js/data.js        reference data: OWASP Top 10:2025, MITRE ATT&CK, CVE catalog, cities
 js/engine.js      helpers, app state, event building, priority scoring, simulated feed, filters
 js/map.js         Leaflet map, heatmap, attack arcs, toasts
@@ -104,7 +104,7 @@ Plain HTML, CSS and JavaScript with no build step, plus:
 - [Leaflet](https://leafletjs.com/) 1.9.4 for the map
 - [Leaflet.heat](https://github.com/Leaflet/Leaflet.heat) 0.2.0 for the heatmap
 - Esri World Dark Gray Base map tiles
-- Inter, Space Grotesk and JetBrains Mono from Google Fonts
+- Inter and JetBrains Mono from Google Fonts
 
 ## Note
 

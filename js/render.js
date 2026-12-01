@@ -4,6 +4,13 @@
 /* =====================================================================
    Rendering
    ===================================================================== */
+// One line-icon set (1.75 stroke, currentColor) instead of unicode glyphs.
+const svgIcon = d => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  x: svgIcon('<path d="M6 6l12 12M18 6L6 18"/>'),
+  check: svgIcon('<path d="M5 12.5l4.5 4.5L19 7"/>'),
+  alert: svgIcon('<path d="M12 7v6"/><path d="M12 17h.01"/>'),
+};
 let pending = false;
 function schedule() { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; render(); }); } }
 
@@ -64,7 +71,7 @@ function renderTable(view) {
   const total = rows.length;
   rows = rows.slice(0, 300);
   $('#logCount').textContent = `${total.toLocaleString()} of ${state.events.length.toLocaleString()} events${total > 300 ? ' · showing top 300' : ''}`;
-  $('#ipChip').innerHTML = state.f.ip ? `<span class="chip">IP ${esc(state.f.ip)} <button aria-label="Hapus filter IP" id="clearIp">&times;</button></span>` : '';
+  $('#ipChip').innerHTML = state.f.ip ? `<span class="chip">IP ${esc(state.f.ip)} <button aria-label="Hapus filter IP" id="clearIp">${ICON.x}</button></span>` : '';
   if (!rows.length) {
     const why = !state.events.length ? 'Menunggu event masuk…'
       : 'Tidak ada event yang cocok dengan filter ini.' + (state.f.important ? '<br><button class="btn" id="showAll">Tampilkan semua skor</button>' : '<br><button class="btn" id="resetFromEmpty">Reset filter</button>');
@@ -102,14 +109,14 @@ function renderQueue() {
   const fb = $('#briefBtn');
   fb.disabled = !top.length;
   fb.innerHTML = top.length ? 'Show me what to fix first <kbd>F</kbd>' : 'Antrian kosong';
-  if (!top.length) { $('#queue').innerHTML = '<li style="--c:var(--good);cursor:default">Tidak ada ancaman penting yang menunggu. Antrian bersih.</li>'; return; }
+  if (!top.length) { $('#queue').innerHTML = '<li class="clear" style="--c:var(--good)">Tidak ada ancaman penting yang menunggu. Antrian bersih.</li>'; return; }
   keepFocus($('#queue'), 'li', () => $('#queue').innerHTML = top.map(g => {
     const e = g.last;
     return `<li data-id="${e.id}" tabindex="0" style="--c:${TIER_COLOR[tier(g.max)]}">
-      <div class="q1"><b>${esc(e.name)}</b><span class="num" style="font-weight:700">${g.max}</span></div>
+      <div class="q1"><b>${esc(e.name)}</b><span class="num">${g.max}</span></div>
       <div class="q2"><span class="mono">${esc(e.ip)}</span><span>· ${esc(e.cc || e.country)}</span>
         ${e.cve ? `<span class="tag">${esc(e.cve)}</span>` : ''}${e.kev ? '<span class="tag kev">KEV</span>' : ''}${e.owasp ? `<span class="tag">${e.owasp}</span>` : ''}
-        <span style="margin-left:auto">${g.n}× · ${hms(e.ts)}</span></div>
+        <span class="end">${g.n}× · ${hms(e.ts)}</span></div>
     </li>`;
   }).join(''));
 }
@@ -142,7 +149,7 @@ function renderSpark() {
 
 // Keyed bar list: rows are reused so widths animate instead of being redrawn.
 function updateBars(box, rows, fmtTip, dataFor, total) {
-  if (!rows.length) { box.innerHTML = '<div class="muted bars-empty" style="font-size:12.5px">No events in view.</div>'; return; }
+  if (!rows.length) { box.innerHTML = '<div class="note bars-empty">No events in view.</div>'; return; }
   box.querySelector('.bars-empty')?.remove();
   const max = rows[0][1];
   const existing = new Map([...box.children].map(c => [c.dataset.key, c]));
@@ -188,7 +195,7 @@ function flashViewbar() { const v = $('#viewbar'); v.classList.add('flash'); set
 // Percentage tile: big "12%", a fill bar, and the raw count underneath.
 function setPct(id, part, whole, unit, bump) {
   setNum(id, pct(part, whole), bump, '%');
-  $('#' + id + 'Bar').style.width = (whole ? part / whole * 100 : 0) + '%';
+  $('#' + id + 'Bar').style.setProperty('--p', whole ? part / whole : 0); // scaleX, not width, so it stays on the GPU
   $('#' + id + 'Hint').textContent = `${part.toLocaleString()} of ${whole.toLocaleString()} ${unit}`;
 }
 function setNum(id, v, bump, suffix = '') {
@@ -196,16 +203,8 @@ function setNum(id, v, bump, suffix = '') {
   const from = +(el.dataset.v || 0);
   if (from === v) return;
   el.dataset.v = v;
-  if (bump && v > from) { const k = el.closest('.kpi'); if (k) { k.classList.add('bump'); clearTimeout(k._b); k._b = setTimeout(() => k.classList.remove('bump'), 700); } }
-  cancelAnimationFrame(el._raf);
-  if (motionOff()) { el.textContent = v.toLocaleString() + suffix; return; }
-  const t0 = performance.now(), d = 450;
-  const step = () => {
-    const p = Math.max(0, Math.min(1, (performance.now() - t0) / d)), k = 1 - Math.pow(1 - p, 3);
-    el.textContent = Math.round(from + (v - from) * k).toLocaleString() + suffix;
-    if (p < 1) el._raf = requestAnimationFrame(step);
-  };
-  el._raf = requestAnimationFrame(step);
+  // Live numbers update in place: they change every second or so and people read them, so no count-up.
+  el.textContent = v.toLocaleString() + suffix;
 }
 
 function renderThreatLevel(now) {
@@ -234,7 +233,7 @@ function renderBrief(now, force) {
   const top = (arr, f) => { const m = new Map(); arr.forEach(e => { const k = f(e); if (k) m.set(k, (m.get(k) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1])[0]; };
   let html, color, ico;
   if (!recent.length) {
-    html = 'Tidak ada serangan dalam 5 menit terakhir. Aman.'; color = 'var(--good)'; ico = '&#10003;';
+    html = 'Tidak ada serangan dalam 5 menit terakhir. Aman.'; color = 'var(--good)'; ico = ICON.check;
   } else {
     // One sentence: what needs action right now.
     const threat = top(through.length ? through : crit.length ? crit : imp, e => e.name);
@@ -244,7 +243,7 @@ function renderBrief(now, force) {
     else if (imp.length) html = `Tidak ada yang critical, <b>${imp.length} serangan penting</b> sedang dipantau.`;
     else html = 'Hanya noise latar dalam 5 menit terakhir. Aman.';
     color = through.length ? 'var(--crit)' : crit.length ? 'var(--high)' : imp.length ? 'var(--med)' : 'var(--good)';
-    ico = through.length || crit.length ? '!' : '&#10003;';
+    ico = through.length || crit.length ? ICON.alert : ICON.check;
   }
   $('#brief').style.setProperty('--bc', color);
   $('#briefIco').innerHTML = ico;
@@ -260,7 +259,7 @@ function plainSummary(e) {
   else if (e.tech === 'T1595') what = `sedang <b>memindai</b> sistem kamu untuk mencari celah (${esc(e.name.toLowerCase())}).`;
   else what = `mencoba <b>${esc(e.name.toLowerCase())}</b> ke aplikasi web kamu.`;
   const kev = e.kev ? ' Bug ini sedang dipakai penjahat dalam serangan nyata.' : '';
-  const out = e.action === 'allowed' ? ' <b style="color:#f2a9a9">Serangan ini TIDAK diblokir</b>, anggap target mungkin sudah disusupi.'
+  const out = e.action === 'allowed' ? ' <b class="through">Serangan ini TIDAK diblokir</b>, anggap target mungkin sudah disusupi.'
     : e.action === 'blocked' ? ' Pertahanan kamu sudah <b>memblokirnya</b>. Tetap pastikan target sudah di-patch.'
     : ' Serangan ini <b>terdeteksi tapi tidak diblokir</b>.';
   return `${who} ${what}${kev}${out}`;
@@ -289,5 +288,5 @@ function renderCves(view) {
       <span class="mono">${esc(r.cve)}</span>
       <span class="nm">${esc(r.name)}</span>
       <span>${r.cvss != null ? `<span class="tag num" data-tip="CVSS base score">${r.cvss.toFixed(1)}</span>` : ''} ${r.kev ? '<span class="tag kev">KEV</span>' : ''} <span class="num muted">${r.n}×</span></span>
-    </div>`).join('') : '<div class="muted" style="font-size:12.5px">No CVE-linked events in view.</div>';
+    </div>`).join('') : '<div class="note">No CVE-linked events in view.</div>';
 }

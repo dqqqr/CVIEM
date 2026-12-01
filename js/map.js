@@ -4,17 +4,25 @@
 /* =====================================================================
    Map
    ===================================================================== */
-let map = null, heat = null, dots = null;
+let map = null, heat = null, dots = null, tiles = null;
 const markers = new Map();
+// Esri gray canvas basemaps: dark for the dark themes, light for the Light theme.
+const basemapUrl = shade => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${shade}_Gray_Base/MapServer/tile/{z}/{y}/{x}`;
+function setBasemap() {
+  if (!map) return;
+  const url = basemapUrl(document.documentElement.dataset.theme === 'light' ? 'Light' : 'Dark');
+  if (tiles && tiles._url === url) return;
+  if (tiles) map.removeLayer(tiles);
+  tiles = L.tileLayer(url, { attribution:'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors', maxZoom:16 }).addTo(map);
+  tiles.bringToBack();
+}
 function initMap() {
   if (!window.L) {
     $('#map').innerHTML = '<div class="map-fallback">Map library could not load (are you offline?).<br>Logs, scoring and mitigation still work.</div>';
     return;
   }
   map = L.map('map', { worldCopyJump:true, minZoom:2, maxZoom:10 }).setView([25, 20], 2);
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-    attribution:'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors', maxZoom:16,
-  }).addTo(map);
+  setBasemap();
   if (L.heatLayer) {
     // Volume heatmap: every attack counts 1; yellow = few, deep red = the most.
     // maxZoom:2 stops leaflet.heat from down-weighting points at world zoom.
@@ -48,12 +56,12 @@ function hotspotPopup(ev) {
   const total = rows.reduce((s, r) => s + r.n, 0);
   const places = [...new Set(rows.map(r => r.place))].slice(0, 3).join(', ');
   L.popup({ maxWidth:320 }).setLatLng(ev.latlng).setContent(`
-    <div style="font-weight:700;font-size:14px">${total} attack${total > 1 ? 's' : ''} from this area</div>
-    <div style="color:var(--text-2);margin-bottom:6px">${esc(places)} · ${rows.length} IP${rows.length > 1 ? 's' : ''}</div>
-    ${rows.slice(0, 5).map(r => `<div style="display:flex;gap:8px;align-items:center;padding:3px 0">
-        <span class="mono" style="flex:1">${esc(r.ip)}</span><span class="num muted">${r.n}×</span>${sevBadge(tier(r.max))}
-        <button class="btn js-filter-ip" data-ip="${esc(r.ip)}" style="padding:2px 8px;font-size:12px">Logs</button></div>`).join('')}
-    ${rows.length > 5 ? `<div class="muted" style="font-size:12px;margin-top:4px">+${rows.length - 5} more</div>` : ''}`).openOn(map);
+    <div class="pop-title">${total} attack${total > 1 ? 's' : ''} from this area</div>
+    <div class="pop-sub">${esc(places)} · ${rows.length} IP${rows.length > 1 ? 's' : ''}</div>
+    ${rows.slice(0, 5).map(r => `<div class="pop-row">
+        <span class="mono">${esc(r.ip)}</span><span class="num muted">${r.n}×</span>${sevBadge(tier(r.max))}
+        <button class="btn sm js-filter-ip" data-ip="${esc(r.ip)}">Logs</button></div>`).join('')}
+    ${rows.length > 5 ? `<div class="note">+${rows.length - 5} more</div>` : ''}`).openOn(map);
 }
 
 /* ---------- attack arcs ---------- */
@@ -129,9 +137,9 @@ function live(list) {
 let lastToast = 0, audioCtx = null;
 function toast(e) {
   const now = Date.now(); if (now - lastToast < 2500) return; lastToast = now;
-  showToast(`<div class="t1">${sevBadge(e.tier)}<span class="num">score ${e.score}</span><span class="num" style="margin-left:auto">${hms(e.ts)}</span></div>
+  showToast(`<div class="t1">${sevBadge(e.tier)}<span class="num">score ${e.score}</span><span class="num end">${hms(e.ts)}</span></div>
     <div class="t2">${esc(e.name)}</div>
-    <div class="t3"><span class="mono">${esc(e.ip)}</span> · ${esc(e.country)}${e.cve ? ' · ' + esc(e.cve) : ''} · ${e.action === 'allowed' ? '<b style="color:#f2a9a9">got through</b>' : esc(e.action)}</div>`,
+    <div class="t3"><span class="mono">${esc(e.ip)}</span> · ${esc(e.country)}${e.cve ? ' · ' + esc(e.cve) : ''} · ${e.action === 'allowed' ? '<b class="through">got through</b>' : esc(e.action)}</div>`,
     TIER_COLOR[e.tier], e.id);
   beep();
   const tile = $('#kCrit').closest('.kpi'); tile.classList.add('bump-crit'); setTimeout(() => tile.classList.remove('bump-crit'), 900);
@@ -196,12 +204,12 @@ function beep() {
   } catch {}
 }
 function popupHtml(s, n, maxScore) {
-  return `<div style="min-width:190px">
-    <div class="mono" style="font-weight:600">${esc(s.ip)}</div>
-    <div style="color:var(--text-2)">${esc([s.city, s.country].filter(Boolean).join(', '))}${s.net ? ' · ' + esc(s.net) : ''}</div>
-    <div style="margin-top:6px">${n} event${n>1?'s':''} in view · max score <b>${maxScore}</b> <span class="sev ${tier(maxScore)}">${tier(maxScore)}</span></div>
-    ${state.blocked.has(s.ip) ? '<div style="color:#f2a9a9;margin-top:4px">Blocked</div>' : ''}
-    <button class="btn js-filter-ip" data-ip="${esc(s.ip)}" style="margin-top:8px;padding:4px 10px;font-size:12px">Show logs from this IP</button>
+  return `<div class="pop">
+    <div class="mono pop-title">${esc(s.ip)}</div>
+    <div class="pop-sub">${esc([s.city, s.country].filter(Boolean).join(', '))}${s.net ? ' · ' + esc(s.net) : ''}</div>
+    <div class="pop-row">${n} event${n>1?'s':''} in view · max score <b>${maxScore}</b> ${sevBadge(tier(maxScore))}</div>
+    ${state.blocked.has(s.ip) ? '<div class="through">Blocked</div>' : ''}
+    <button class="btn sm js-filter-ip" data-ip="${esc(s.ip)}">Show logs from this IP</button>
   </div>`;
 }
 function renderMap(view) {

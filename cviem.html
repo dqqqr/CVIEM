@@ -7,13 +7,13 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
 <header class="top">
-  <div class="brand"><span class="logo">&#9670;</span><span class="name">CVIEM</span><span class="sub">Threat Monitor</span></div>
+  <div class="brand"><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/></svg><span class="name">CVIEM</span><span class="sub">Threat Monitor</span></div>
   <div class="live" id="live" role="status"><span class="dot"></span><span id="liveLabel">Live &middot; data simulasi</span><span id="waveBadge"></span></div>
   <span class="clock num" id="clock"></span>
   <div class="controls">
@@ -26,16 +26,16 @@
 
 <main>
   <section class="kpis" aria-label="Summary">
-    <div class="kpi gauge" style="--k:var(--a3)" data-tip="How hot things are right now: based on the share of critical and important attacks in the last 5 minutes">
+    <div class="kpi gauge" data-tip="How hot things are right now: based on the share of critical and important attacks in the last 5 minutes">
       <svg viewBox="0 0 84 50" aria-hidden="true">
         <path class="g-track" d="M8 44 A34 34 0 0 1 76 44" pathLength="100"/>
         <path class="g-val" id="gVal" d="M8 44 A34 34 0 0 1 76 44" pathLength="100"/>
       </svg>
       <div><div class="label">Threat level</div><div class="value" id="tlLabel">-</div><div class="hint" id="tlHint">last 5 min</div></div>
     </div>
-    <div class="kpi" style="--k:var(--a1)" data-tip="Every suspicious request or connection the sensors logged in the selected window"><div class="label">Events</div><div class="value num" id="kTotal">0</div><div class="hint" id="kRate">&nbsp;</div></div>
+    <div class="kpi" data-tip="Every suspicious request or connection the sensors logged in the selected window"><div class="label">Events</div><div class="value num" id="kTotal">0</div><div class="hint" id="kRate">&nbsp;</div></div>
     <div class="kpi" style="--k:var(--crit)" data-tip="Share of all events that scored 85+: known, dangerous attacks. Look at these first."><div class="label"><span class="swatch" style="background:var(--crit)"></span>Critical</div><div class="value num" id="kCrit">0%</div><div class="kbar"><i id="kCritBar"></i></div><div class="hint" id="kCritHint">score &ge; 85</div></div>
-    <div class="kpi" style="--k:var(--a4)" data-tip="Share of attacker IPs you blocked with the Block button"><div class="label">Blocked IPs</div><div class="value num" id="kBlocked">0%</div><div class="kbar"><i id="kBlockedBar"></i></div><div class="hint" id="kBlockedHint">of attacker IPs</div></div>
+    <div class="kpi" data-tip="Share of attacker IPs you blocked with the Block button"><div class="label">Blocked IPs</div><div class="value num" id="kBlocked">0%</div><div class="kbar"><i id="kBlockedBar"></i></div><div class="hint" id="kBlockedHint">of attacker IPs</div></div>
   </section>
 
   <section class="brief" id="brief" aria-label="Ringkasan situasi"><span class="ico" id="briefIco" aria-hidden="true">!</span><div class="txt" id="briefTxt">Mengumpulkan data…</div><button class="btn primary" id="briefBtn" aria-keyshortcuts="F">Show me what to fix first <kbd>F</kbd></button></section>
@@ -64,10 +64,10 @@
 
   <section class="grid">
     <div class="col-main">
-      <div class="card" style="--acc:var(--a2)">
+      <div class="card">
         <div class="card-h">
           <h2>Attack origins</h2>
-          <span class="muted" style="font-size:12px" id="mapNote"></span>
+          <span class="note" id="mapNote"></span>
           <div class="right seg" role="group" aria-label="Map layers">
             <button data-layer="arcs" class="on">Attack arcs</button>
             <button data-layer="heat" class="on">Heatmap</button>
@@ -76,13 +76,13 @@
           </div>
         </div>
         <div class="map-wrap"><div id="map"></div>
-          <div class="hud hud-rate"><div class="n num" id="hudRate">0</div><div class="l">ATTACKS / MIN</div></div>
+          <div class="hud hud-rate"><div class="n num" id="hudRate">0</div><div class="l">attacks / min</div></div>
         </div>
         <div class="map-legend">
           <span class="lg"><b>Attacks from area</b></span>
           <span class="lg"><span class="muted">few</span><span class="heat-ramp"></span><span class="muted">many</span></span>
           <span class="lg muted">Klik hot spot untuk melihat IP penyerang</span>
-          <span class="lg" style="margin-left:auto"><span class="muted">Arc color:</span></span>
+          <span class="lg push"><span class="muted">Arc color:</span></span>
           <span class="lg"><i style="background:var(--crit)"></i>Critical</span>
           <span class="lg"><i style="background:var(--high)"></i>High</span>
           <span class="lg"><i style="background:var(--med)"></i>Medium</span>
@@ -90,11 +90,11 @@
         </div>
       </div>
 
-      <div class="card" style="--acc:var(--a1)">
+      <div class="card">
         <div class="card-h">
           <h2>Threat log</h2>
-          <span class="muted num" style="font-size:12px" id="logCount"></span>
-          <span class="muted" style="font-size:12px;margin-left:auto">Klik atau tekan Enter pada baris untuk detail &amp; mitigasi</span>
+          <span class="note num" id="logCount"></span>
+          <span class="note">Klik atau tekan Enter pada baris untuk detail &amp; mitigasi</span>
         </div>
         <div class="filters">
           <select id="sort" aria-label="Urutkan log">
@@ -116,11 +116,11 @@
     </div>
 
     <aside class="col-side">
-      <div class="card" style="--acc:var(--a4)">
-        <div class="card-h"><h2>Priority queue</h2><span class="muted" style="font-size:12px">top unacknowledged, grouped by threat + source</span></div>
+      <div class="card">
+        <div class="card-h"><h2>Priority queue</h2><span class="note">top unacknowledged, grouped by threat + source</span></div>
         <ol class="queue" id="queue"></ol>
       </div>
-      <div class="card" style="--acc:var(--a3)">
+      <div class="card">
         <div class="card-h"><h2 id="statTitle">Statistik</h2>
           <div class="tabs" role="tablist" aria-labelledby="statTitle">
             <button role="tab" id="tab-spark" aria-controls="pane-spark" aria-selected="true">Per menit</button>
@@ -129,12 +129,12 @@
             <button role="tab" id="tab-cve" aria-controls="pane-cve" aria-selected="false" tabindex="-1">CVE</button>
           </div>
         </div>
-        <div role="tabpanel" id="pane-spark" aria-labelledby="tab-spark" style="--acc:var(--a1)">
+        <div role="tabpanel" id="pane-spark" aria-labelledby="tab-spark">
           <div class="tab-note">Event per menit, 30 menit terakhir</div>
           <svg id="spark" viewBox="0 0 300 96" preserveAspectRatio="none" role="img" aria-label="Event per menit"></svg>
           <div class="spark-legend"><span class="lg"><span class="swatch" style="background:var(--high)"></span>Important</span><span class="lg"><span class="swatch" style="background:var(--other)"></span>Other</span></div>
         </div>
-        <div role="tabpanel" id="pane-cty" aria-labelledby="tab-cty" style="--acc:var(--a2)" hidden>
+        <div role="tabpanel" id="pane-cty" aria-labelledby="tab-cty" hidden>
           <div class="tab-note" id="ctyNote"></div>
           <div class="bars" id="countries"></div>
         </div>
@@ -157,7 +157,7 @@
 <dialog id="help">
   <div class="dlg">
     <h3>Cara membaca dashboard ini</h3>
-    <div class="muted" style="font-size:13px">Tiap baris di log adalah satu percobaan serangan ke jaringan kamu. CVIEM mengurutkannya, jadi kamu cukup melihat yang penting.</div>
+    <div class="lead">Tiap baris di log adalah satu percobaan serangan ke jaringan kamu. CVIEM mengurutkannya, jadi kamu cukup melihat yang penting.</div>
     <ol class="help-steps">
       <li>Lihat <b>summary bar</b> dan <b>Threat level</b> untuk tahu seberapa serius situasinya sekarang.</li>
       <li>Kerjakan <b>Priority queue</b> dari atas. Urutannya sudah dari yang paling berbahaya.</li>
@@ -165,7 +165,7 @@
       <li>Tekan <b>Block</b> untuk menghentikan penyerang, atau <b>Acknowledge</b> kalau sudah ditangani. Keduanya bisa dibatalkan.</li>
     </ol>
     <div><h4>Shortcut keyboard</h4>
-      <div class="shortcuts" style="margin-top:6px">
+      <div class="shortcuts">
         <kbd>/</kbd><span>Fokus ke kolom pencarian</span>
         <kbd>F</kbd><span>Buka ancaman paling urgent (Show me what to fix first)</span>
         <kbd>Enter</kbd><span>Buka baris log, item antrian, atau bar grafik yang sedang difokus</span>
@@ -176,14 +176,14 @@
     <div class="help-grid">
       <div><b>Priority score (0-100)</b>How urgent an attack is. It goes up when the bug is severe (CVSS), when criminals are actively using it (KEV), when it's a common web weakness (OWASP), when the same IP keeps trying, and when the attack got through. It goes down when it was blocked.</div>
       <div><b>Colors</b><span class="sev critical">Critical</span> 85+ act now &nbsp; <span class="sev high">High</span> 70+ today<br><span class="sev medium">Medium</span> 45+ keep an eye on &nbsp; <span class="sev low">Low</span> background noise</div>
-      <div><b>CVE</b>The ID of a known software bug, e.g. CVE-2026-1731 (BeyondTrust remote support). <b style="display:inline">CVSS</b> rates how bad the bug is from 0 to 10.</div>
+      <div><b>CVE</b>The ID of a known software bug, e.g. CVE-2026-1731 (BeyondTrust remote support). <b class="inline">CVSS</b> rates how bad the bug is from 0 to 10.</div>
       <div><b>KEV</b>Short for CISA's "Known Exploited Vulnerabilities" list. It means criminals are using this bug in real attacks right now. Patch these first.</div>
       <div><b>OWASP Top 10</b>The ten most common kinds of web-application weakness, e.g. A05 Injection. This dashboard uses the latest edition, OWASP Top 10:2025. Lower numbers are more serious and widespread.</div>
       <div><b>MITRE ATT&amp;CK</b>Describes what the attacker is trying to do, e.g. T1190 "exploit a public-facing app" or T1110 "guess passwords".</div>
-      <div><b>Result</b>Blocked = your defenses stopped it. Detected = it was seen but not stopped. <b style="display:inline;color:#f2a9a9">Allowed</b> = it got through, so check that host.</div>
-      <div><b>The map</b>The redder an area, the more attacks come from there (yellow = a few, deep red = the most). Lines fly from the attacker to your network (the glowing pin, set under "Protecting"). Click a hot spot to see its attacker IPs.</div>
+      <div><b>Result</b>Blocked = your defenses stopped it. Detected = it was seen but not stopped. <b class="inline through">Allowed</b> = it got through, so check that host.</div>
+      <div><b>The map</b>The redder an area, the more attacks come from there (yellow = a few, deep red = the most). Lines fly from the attacker to your network (the blue pin, set under "Protecting"). Click a hot spot to see its attacker IPs.</div>
     </div>
-    <div class="row" style="justify-content:flex-end"><button class="btn primary" id="closeHelp">Mengerti</button></div>
+    <div class="row end"><button class="btn primary" id="closeHelp">Mengerti</button></div>
   </div>
 </dialog>
 
@@ -191,7 +191,7 @@
   <div class="dlg">
     <h3>Sumber data</h3>
     <h4>Ingest log</h4>
-    <div class="muted" style="font-size:13px">Tempel JSON array, satu objek JSON, atau NDJSON (satu event per baris). CVE yang dikenal otomatis dilengkapi CVSS, status KEV, kategori OWASP, dan mitigasi.</div>
+    <div class="lead">Tempel JSON array, satu objek JSON, atau NDJSON (satu event per baris). CVE yang dikenal otomatis dilengkapi CVSS, status KEV, kategori OWASP, dan mitigasi.</div>
     <textarea id="ingestText" spellcheck="false" placeholder='[{"ts":"2026-10-07T10:15:00Z","src_ip":"203.0.113.7","country":"NL","cve":"CVE-2026-20131","action":"blocked"}]'></textarea>
     <div class="row">
       <input type="file" id="ingestFile" accept=".json,.ndjson,.jsonl,.log,.txt">
@@ -223,9 +223,9 @@ From code: window.cviem.ingest(eventOrArray)</pre>
     </details>
     <div class="row danger-zone">
       <button class="btn danger" id="clearAll">Kosongkan semua event</button>
-      <span class="muted" style="font-size:12.5px">Menghapus event, blokir, dan acknowledge dari layar. Tidak bisa dibatalkan.</span>
+      <span class="note">Menghapus event, blokir, dan acknowledge dari layar. Tidak bisa dibatalkan.</span>
     </div>
-    <div class="row" style="justify-content:flex-end">
+    <div class="row end">
       <button class="btn" id="closeIngest">Tutup</button>
       <button class="btn primary" id="doIngest" disabled>Ingest</button>
     </div>
@@ -238,10 +238,9 @@ From code: window.cviem.ingest(eventOrArray)</pre>
     <div class="set-grid">
       <div><div class="k">Tema warna</div>
         <div class="themes" role="group" aria-label="Tema warna">
-          <button data-theme="midnight" style="--sw:linear-gradient(135deg,#3d8bff,#8b5cf6,#e879f9);--glow-sw:#8b5cf6"><i></i>Midnight</button>
-          <button data-theme="neon" style="--sw:linear-gradient(135deg,#a855f7,#f472b6,#22d3ee);--glow-sw:#f472b6"><i></i>Neon</button>
-          <button data-theme="ocean" style="--sw:linear-gradient(135deg,#14b8a6,#38bdf8,#a78bfa);--glow-sw:#14b8a6"><i></i>Ocean</button>
-          <button data-theme="graphite" style="--sw:linear-gradient(135deg,#52514e,#c3c2b7)"><i></i>Graphite (kalem)</button>
+          <button data-theme="slate" style="--sw:linear-gradient(135deg,#11161d 50%,#4c8dff 50%)"><i></i>Slate</button>
+          <button data-theme="graphite" style="--sw:linear-gradient(135deg,#171716 50%,#5b9bf0 50%)"><i></i>Graphite</button>
+          <button data-theme="light" style="--sw:linear-gradient(135deg,#ffffff 50%,#2563eb 50%)"><i></i>Light</button>
         </div>
       </div>
       <div><div class="k">Jaringan yang dilindungi</div>
@@ -258,10 +257,10 @@ From code: window.cviem.ingest(eventOrArray)</pre>
       <div><div class="k">Gerakan &amp; suara</div>
         <label class="inline"><input type="checkbox" id="calm"> Mode tenang: matikan garis serangan, kedipan, dan animasi angka</label>
         <div class="hint">Berguna kalau shift panjang dan animasi mulai mengganggu fokus.</div>
-        <div style="margin-top:8px"><button class="btn" id="sound" aria-pressed="false">Suara alert: mati</button></div>
+        <div class="row"><button class="btn" id="sound" aria-pressed="false">Suara alert: mati</button></div>
       </div>
     </div>
-    <div class="row" style="justify-content:flex-end"><button class="btn primary" id="closeSettings">Selesai</button></div>
+    <div class="row end"><button class="btn primary" id="closeSettings">Selesai</button></div>
   </div>
 </dialog>
 
