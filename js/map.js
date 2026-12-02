@@ -30,7 +30,8 @@ function initMap() {
   } else {
     $('#mapNote').textContent = 'heatmap unavailable - showing source dots instead';
     state.layers.dots = true;
-    document.querySelector('.seg button[data-layer="dots"]').classList.add('on');
+    const db = document.querySelector('.seg button[data-layer="dots"]');
+    db.classList.add('on'); db.setAttribute('aria-pressed', 'true');
   }
   dots = L.layerGroup();
   if (state.layers.dots) dots.addTo(map);
@@ -189,7 +190,10 @@ function showToast(html, color, id, undo) {
   let timer = setTimeout(kill, 6000);
   if (undo) el.querySelector('.undo').addEventListener('click', ev => { ev.stopPropagation(); undo(); kill(); });
   el.addEventListener('mouseenter', () => { clearTimeout(timer); el.querySelector('.life').style.animationPlayState = 'paused'; });
-  el.addEventListener('mouseleave', () => { timer = setTimeout(kill, 2500); });
+  el.addEventListener('mouseleave', () => {
+    clearTimeout(timer); timer = setTimeout(kill, 2500);
+    const life = el.querySelector('.life'); life.style.animation = 'none'; void life.offsetWidth; life.style.animation = 'life 2.5s linear forwards';
+  });
 }
 function beep() {
   if (!state.sound) return;

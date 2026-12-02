@@ -25,8 +25,10 @@ document.addEventListener('click', ev => {
   if (t.id === 'showAll') { state.f.important = false; $('#imp').checked = false; $('#impWrap').classList.remove('on'); flashViewbar(); return schedule(); }
   if (t.id === 'resetFromEmpty' || t.id === 'resetFilters') { resetFilters(); flashViewbar(); return; }
   if (t.classList.contains('js-filter-ip')) { setIpFilter(t.dataset.ip); map && map.closePopup(); return; }
-  if (t.id === 'blockIp' && state.selected) {
-    const e = state.byId.get(state.selected), ip = e.ip;
+  const selEv = state.selected ? state.byId.get(state.selected) : null;
+  if (/^(blockIp|ackBtn|ipLogs)$/.test(t.id) && !selEv) return closeDrawer();
+  if (t.id === 'blockIp') {
+    const e = selEv, ip = e.ip;
     if (state.blocked.has(ip)) {
       state.blocked.delete(ip);
       actionToast(`Blokir ${ip} dibuka`, 'Event baru dari IP ini tidak lagi ditandai Dropped.', () => { state.blocked.add(ip); refreshDrawer(); schedule(); });
@@ -36,8 +38,8 @@ document.addEventListener('click', ev => {
     }
     openDrawer(e.id, true); return;
   }
-  if (t.id === 'ackBtn' && state.selected) {
-    const e = state.byId.get(state.selected), k = groupKey(e);
+  if (t.id === 'ackBtn') {
+    const e = selEv, k = groupKey(e);
     if (state.acked.has(k)) {
       state.acked.delete(k);
       actionToast('Acknowledge dibatalkan', `${e.name} kembali ke Priority queue.`, () => { state.acked.add(k); refreshDrawer(); schedule(); });
@@ -47,8 +49,8 @@ document.addEventListener('click', ev => {
     }
     openDrawer(e.id, true); return;
   }
-  if (t.id === 'ipLogs' && state.selected) {
-    const e = state.byId.get(state.selected); closeDrawer(); setIpFilter(e.ip); return;
+  if (t.id === 'ipLogs') {
+    const e = selEv; closeDrawer(); setIpFilter(e.ip); return;
   }
   const qEl = t.closest('[data-q]');
   if (qEl) { $('#q').value = qEl.dataset.q; state.f.q = qEl.dataset.q; flashViewbar(); return schedule(); }
@@ -75,15 +77,16 @@ $('#rate').addEventListener('change', e => { state.rate = +e.target.value; });
 $('#toggleSim').addEventListener('click', () => setRunning(!state.running));
 $('#clearAll').addEventListener('click', () => {
   if (!confirm('Kosongkan semua event, blokir, dan acknowledge? Ini tidak bisa dibatalkan.')) return;
-  state.blocked.clear();
+  state.blocked.clear(); state.f.ip = null;
   state.events = []; state.byId.clear(); state.ips.clear(); state.acked.clear();
   markers.forEach(m => dots.removeLayer(m)); markers.clear();
   if (arcLayer) arcLayer.clearLayers();
   lastBrief = 0;
   closeDrawer(); schedule();
 });
+document.querySelectorAll('.seg button[data-layer]').forEach(b => b.setAttribute('aria-pressed', String(!!state.layers[b.dataset.layer])));
 document.querySelectorAll('.seg button[data-layer]').forEach(b => b.addEventListener('click', () => {
-  const k = b.dataset.layer; state.layers[k] = !state.layers[k]; b.classList.toggle('on', state.layers[k]);
+  const k = b.dataset.layer; state.layers[k] = !state.layers[k]; b.classList.toggle('on', state.layers[k]); b.setAttribute('aria-pressed', String(state.layers[k]));
   if (!map || k === 'follow') return;
   const layer = { heat, dots, arcs:arcLayer }[k];
   if (!layer) return;
@@ -144,9 +147,9 @@ $('#doIngest').addEventListener('click', () => {
     const list = parseLogs($('#ingestText').value);
     if (!list.length) return status('Tidak ada event untuk di-ingest.');
     if ($('#pauseOnIngest').checked) setRunning(false);
-    const n = ingest(list);
-    status(`${n} event berhasil di-ingest.`);
-    actionToast(`${n} event masuk`, 'Lihat hasilnya di threat log dan peta.');
+    const { added, widened } = ingestEvents(list), n = added.length;
+    status(`${n} event berhasil di-ingest.${widened ? ' Rentang waktu diubah ke "Semua" karena sebagian event lebih lama dari rentang sebelumnya.' : ''}`);
+    actionToast(`${n} event masuk`, widened ? 'Rentang waktu diubah ke "Semua" supaya event lama terlihat.' : 'Lihat hasilnya di threat log dan peta.');
   } catch (err) { status(err.message); }
 });
 let ws = null;

@@ -100,10 +100,10 @@ function buildEvent(r) {
   const cc = r.country && String(r.country).length === 2 ? String(r.country).toUpperCase() : (r.cc || null);
   const known = state.ips.get(ip);
   if ((lat == null || lon == null) && known && known.lat != null) { lat = known.lat; lon = known.lon; }
-  if ((lat == null || lon == null) && cc && CENTROIDS[cc]) { lat = CENTROIDS[cc].lat + (Math.random()-.5)*2; lon = CENTROIDS[cc].lon + (Math.random()-.5)*2; }
+  if ((lat == null || lon == null) && cc && Object.hasOwn(CENTROIDS, cc)) { lat = CENTROIDS[cc].lat + (Math.random()-.5)*2; lon = CENTROIDS[cc].lon + (Math.random()-.5)*2; }
   ev.lat = lat; ev.lon = lon;
   ev.cc = cc || known?.cc || null;
-  ev.country = r.country_name || (cc && CENTROIDS[cc]?.country) || (r.country && String(r.country).length > 2 ? r.country : null) || known?.country || ev.cc || 'Unknown';
+  ev.country = r.country_name || (cc && Object.hasOwn(CENTROIDS, cc) && CENTROIDS[cc].country) || (r.country && String(r.country).length > 2 ? r.country : null) || known?.country || ev.cc || 'Unknown';
   ev.city = r.city || known?.city || '';
   ev.net = r.net || r.asn || known?.net || '';
 
@@ -125,12 +125,21 @@ function addEvent(ev) {
   }
 }
 
-function ingest(input) {
+function ingestEvents(input) {
   const list = Array.isArray(input) ? input : [input];
   const added = [];
   for (const r of list) { if (r && typeof r === 'object') { const e = buildEvent(r); addEvent(e); added.push(e); } }
-  if (added.length) { live(added.slice(-15)); schedule(); }
-  return added.length;
+  let widened = false;
+  if (added.length) { widened = revealIngested(added); live(added.slice(-15)); schedule(); }
+  return { added, widened };
+}
+function ingest(input) { return ingestEvents(input).added.length; }
+// Ingested logs can be older than the selected time window. Switch to "Semua" so they don't silently disappear.
+function revealIngested(added) {
+  const win = state.f.win, now = Date.now();
+  if (!win || !added.some(e => now - e.ts > win)) return false;
+  state.f.win = 0; $('#win').value = '0'; lastBrief = 0; flashViewbar();
+  return true;
 }
 
 /* =====================================================================

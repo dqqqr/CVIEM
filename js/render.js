@@ -131,8 +131,8 @@ function renderSpark() {
   const max = Math.max(4, ...buckets.map(b => b.imp + b.oth));
   const W = 300, H = 96, top = 12, bw = W / N, h = H - top - 2;
   let svg = `<line x1="0" x2="${W}" y1="${H-1}" y2="${H-1}" stroke="var(--axis)" stroke-width="1"/>
-             <line x1="0" x2="${W}" y1="${top}" y2="${top}" stroke="var(--grid)" stroke-width="1" stroke-dasharray="2 3"/>
-             <text x="${W}" y="9" text-anchor="end" fill="var(--muted)" font-size="9">${max}/min</text>`;
+             <line x1="0" x2="${W}" y1="${top}" y2="${top}" stroke="var(--grid)" stroke-width="1" stroke-dasharray="2 3"/>`;
+  $('#sparkMax').textContent = `${max}/min`;
   buckets.forEach((b, i) => {
     const x = i*bw + 1, w = bw - 2;
     const ho = b.oth / max * h, hi = b.imp / max * h;
@@ -182,8 +182,9 @@ function renderScope() {
   if (f.cat !== 'all') parts.push(`<b>${esc($('#cat').selectedOptions[0].text)}</b>`);
   if (f.q.trim()) parts.push(`kata kunci <b>“${esc(f.q.trim())}”</b>`);
   parts.push(f.win ? `<b>${f.win / 60000} menit terakhir</b>` : 'semua waktu');
+  if (f.ip) parts.push(`IP <b>${esc(f.ip)}</b> (threat log)`);
   $('#scopeTxt').innerHTML = `Filter berlaku untuk peta, threat log, dan grafik. Sekarang menampilkan: ${parts.join(' · ')}`;
-  $('#resetFilters').hidden = f.important && f.cat === 'all' && !f.q.trim() && f.win === DEFAULT_WIN;
+  $('#resetFilters').hidden = f.important && f.cat === 'all' && !f.q.trim() && f.win === DEFAULT_WIN && !f.ip;
 }
 function resetFilters() {
   Object.assign(state.f, { q:'', important:true, cat:'all', win:DEFAULT_WIN, ip:null });

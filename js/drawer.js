@@ -63,14 +63,14 @@ function openDrawer(id, refresh) {
     ${more('cls', 'Klasifikasi', 'CVE · OWASP · ATT&amp;CK', `
       <div class="cls">
         <div><div class="k">CVE</div>
-          ${e.cve ? `<div class="v mono"><a href="https://nvd.nist.gov/vuln/detail/${esc(e.cve)}" target="_blank" rel="noopener">${esc(e.cve)}</a></div>
+          ${e.cve ? `<div class="v mono"><a href="https://nvd.nist.gov/vuln/detail/${esc(encodeURIComponent(e.cve))}" target="_blank" rel="noopener">${esc(e.cve)}</a></div>
             <div class="d">CVSS ${e.cvss != null ? e.cvss.toFixed(1) : 'n/a'}${e.kev ? ' · <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener">CISA KEV</a>' : ''}</div>`
             : '<div class="v muted">None</div><div class="d">Deteksi berbasis perilaku</div>'}</div>
         <div><div class="k">OWASP Top 10</div>
           ${ow ? `<div class="v"><a href="${OWASP_URL}" target="_blank" rel="noopener">${e.owasp}:2025</a></div><div class="d">${esc(ow.name)}</div>`
                : '<div class="v muted">N/A</div><div class="d">Bukan kategori web-app</div>'}</div>
         <div><div class="k">MITRE ATT&amp;CK</div>
-          ${e.tech ? `<div class="v"><a href="https://attack.mitre.org/techniques/${esc(e.tech.replace('.', '/'))}/" target="_blank" rel="noopener">${esc(e.tech)}</a></div><div class="d">${esc(ATTACK[techBase] || '')}</div>`
+          ${e.tech ? `<div class="v"><a href="https://attack.mitre.org/techniques/${esc(e.tech.split('.').map(encodeURIComponent).join('/'))}/" target="_blank" rel="noopener">${esc(e.tech)}</a></div><div class="d">${esc(ATTACK[techBase] || '')}</div>`
                    : '<div class="v muted">-</div>'}</div>
       </div>`)}
 
@@ -94,7 +94,7 @@ function openDrawer(id, refresh) {
       <button class="btn" id="ipLogs">All logs from this IP</button>
     </div>
   `;
-  $('#drawer').classList.add('on'); $('#drawer').setAttribute('aria-hidden', 'false');
+  $('#drawer').classList.add('on'); $('#drawer').setAttribute('aria-hidden', 'false'); $('#drawer').inert = false;
   $('#scrim').classList.add('on');
   if (refresh) { (keepId && document.getElementById(keepId) || $('#closeDrawer')).focus(); }
   else { $('#drawer').scrollTop = 0; $('#closeDrawer').focus(); }
@@ -103,7 +103,7 @@ function openDrawer(id, refresh) {
 function closeDrawer() {
   if (!state.selected) return;
   state.selected = null;
-  $('#drawer').classList.remove('on'); $('#drawer').setAttribute('aria-hidden', 'true');
+  $('#drawer').classList.remove('on'); $('#drawer').setAttribute('aria-hidden', 'true'); $('#drawer').inert = true;
   $('#scrim').classList.remove('on');
   // The table re-renders often, so find the same row again by its id if the old node is gone.
   let back = drawerReturn;

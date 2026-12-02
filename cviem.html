@@ -82,11 +82,13 @@
           <span class="lg"><b>Attacks from area</b></span>
           <span class="lg"><span class="muted">few</span><span class="heat-ramp"></span><span class="muted">many</span></span>
           <span class="lg muted">Klik hot spot untuk melihat IP penyerang</span>
-          <span class="lg push"><span class="muted">Arc color:</span></span>
-          <span class="lg"><i style="background:var(--crit)"></i>Critical</span>
-          <span class="lg"><i style="background:var(--high)"></i>High</span>
-          <span class="lg"><i style="background:var(--med)"></i>Medium</span>
-          <span class="lg"><i style="background:var(--low)"></i>Low</span>
+          <span class="lg-group push">
+            <span class="lg"><span class="muted">Arc color:</span></span>
+            <span class="lg"><i style="background:var(--crit)"></i>Critical</span>
+            <span class="lg"><i style="background:var(--high)"></i>High</span>
+            <span class="lg"><i style="background:var(--med)"></i>Medium</span>
+            <span class="lg"><i style="background:var(--low)"></i>Low</span>
+          </span>
         </div>
       </div>
 
@@ -131,7 +133,7 @@
         </div>
         <div role="tabpanel" id="pane-spark" aria-labelledby="tab-spark">
           <div class="tab-note">Event per menit, 30 menit terakhir</div>
-          <svg id="spark" viewBox="0 0 300 96" preserveAspectRatio="none" role="img" aria-label="Event per menit"></svg>
+          <div class="spark-wrap"><span class="spark-max num" id="sparkMax" aria-hidden="true"></span><svg id="spark" viewBox="0 0 300 96" preserveAspectRatio="none" role="img" aria-label="Event per menit"></svg></div>
           <div class="spark-legend"><span class="lg"><span class="swatch" style="background:var(--high)"></span>Important</span><span class="lg"><span class="swatch" style="background:var(--other)"></span>Other</span></div>
         </div>
         <div role="tabpanel" id="pane-cty" aria-labelledby="tab-cty" hidden>
@@ -152,7 +154,7 @@
 </main>
 
 <div id="scrim"></div>
-<aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="drTitle" aria-hidden="true"></aside>
+<aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="drTitle" aria-hidden="true" inert></aside>
 
 <dialog id="help">
   <div class="dlg">
