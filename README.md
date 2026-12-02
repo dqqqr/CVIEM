@@ -72,7 +72,7 @@ The total is capped at 100. Severity tiers: **Critical** 85+, **High** 70+, **Me
 
 ## Ingesting your own logs
 
-Open **Sumber data → Ingest log** and paste a JSON array, a single JSON object, or one JSON event per line:
+Open **Data source → Ingest log** and paste a JSON array, a single JSON object, or one JSON event per line:
 
 ```json
 [{"ts":"2026-11-28T10:15:00Z","src_ip":"203.0.113.7","country":"NL","cve":"CVE-2026-20131","action":"blocked"}]

@@ -12,6 +12,7 @@ const wpick = (a, w = x => x.weight) => { let r = Math.random()*a.reduce((s,x)=>
 const pad = n => String(n).padStart(2,'0');
 const hms = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
 const tier = s => s >= 85 ? 'critical' : s >= 70 ? 'high' : s >= 45 ? 'medium' : 'low';
+const plural = (n, w, p = w + 's') => `${n.toLocaleString()} ${n === 1 ? w : p}`;
 const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
 
 function randIp() {
@@ -134,7 +135,7 @@ function ingestEvents(input) {
   return { added, widened };
 }
 function ingest(input) { return ingestEvents(input).added.length; }
-// Ingested logs can be older than the selected time window. Switch to "Semua" so they don't silently disappear.
+// Ingested logs can be older than the selected time window. Switch to "All" so they don't silently disappear.
 function revealIngested(added) {
   const win = state.f.win, now = Date.now();
   if (!win || !added.some(e => now - e.ts > win)) return false;
@@ -226,7 +227,7 @@ function setRunning(on) {
   $('#toggleSim').setAttribute('aria-pressed', String(!on));
   const wsLive = ws && ws.readyState === 1;
   $('#live').classList.toggle('paused', !on && !wsLive);
-  $('#liveLabel').textContent = on ? 'Live · data simulasi' : (wsLive ? 'Live · WebSocket' : 'Feed dijeda');
+  $('#liveLabel').textContent = on ? 'Live · simulated data' : (wsLive ? 'Live · WebSocket' : 'Feed paused');
   if (on) simTimer = setTimeout(tick, 300);
 }
 

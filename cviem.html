@@ -14,13 +14,13 @@
 
 <header class="top">
   <div class="brand"><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/></svg><span class="name">CVIEM</span><span class="sub">Threat Monitor</span></div>
-  <div class="live" id="live" role="status"><span class="dot"></span><span id="liveLabel">Live &middot; data simulasi</span><span id="waveBadge"></span></div>
+  <div class="live" id="live" role="status"><span class="dot"></span><span id="liveLabel">Live &middot; simulated data</span><span id="waveBadge"></span></div>
   <span class="clock num" id="clock"></span>
   <div class="controls">
-    <button class="btn" id="toggleSim" aria-pressed="false" data-tip="Hentikan sementara feed supaya tabel tidak bergerak saat kamu membaca">Pause</button>
-    <button class="btn" id="openIngest" data-tip="Ingest log, sambungkan WebSocket (mis. Wazuh), atau kosongkan data">Sumber data</button>
-    <button class="btn" id="openSettings" data-tip="Tema, lokasi jaringan, kecepatan feed, suara, mode tenang">Pengaturan</button>
-    <button class="btn" id="openHelp" aria-keyshortcuts="?">Bantuan <kbd>?</kbd></button>
+    <button class="btn" id="toggleSim" aria-pressed="false" data-tip="Pause the feed so the table stops moving while you read">Pause</button>
+    <button class="btn" id="openIngest" data-tip="Ingest logs, connect a WebSocket (e.g. Wazuh), or clear data">Data source</button>
+    <button class="btn" id="openSettings" data-tip="Theme, network location, feed speed, sound, calm mode">Settings</button>
+    <button class="btn" id="openHelp" aria-keyshortcuts="?">Help <kbd>?</kbd></button>
   </div>
 </header>
 
@@ -38,24 +38,24 @@
     <div class="kpi" data-tip="Share of attacker IPs you blocked with the Block button"><div class="label">Blocked IPs</div><div class="value num" id="kBlocked">0%</div><div class="kbar"><i id="kBlockedBar"></i></div><div class="hint" id="kBlockedHint">of attacker IPs</div></div>
   </section>
 
-  <section class="brief" id="brief" aria-label="Ringkasan situasi"><span class="ico" id="briefIco" aria-hidden="true">!</span><div class="txt" id="briefTxt">Mengumpulkan data…</div><button class="btn primary" id="briefBtn" aria-keyshortcuts="F">Show me what to fix first <kbd>F</kbd></button></section>
+  <section class="brief" id="brief" aria-label="Situation summary"><span class="ico" id="briefIco" aria-hidden="true">!</span><div class="txt" id="briefTxt">Collecting data…</div><button class="btn primary" id="briefBtn" aria-keyshortcuts="F">Show me what to fix first <kbd>F</kbd></button></section>
 
-  <section class="viewbar" id="viewbar" aria-label="Filter tampilan">
-    <input type="search" id="q" placeholder="Cari IP, CVE, OWASP, negara, teknik…   tekan /" aria-label="Cari log" aria-keyshortcuts="/">
-    <label class="toggle on" id="impWrap" data-tip="Skor 70+ = penting (High), 85+ = Critical. Matikan untuk melihat semua event."><input type="checkbox" id="imp" checked> Important only (skor &ge; 70)</label>
-    <select id="cat" aria-label="Filter klasifikasi">
-      <option value="all">Semua klasifikasi</option>
-      <option value="cve">Ada CVE</option>
-      <option value="kev">CISA KEV saja</option>
-      <option value="owasp">Ada kategori OWASP</option>
-      <option value="net">Network / tanpa OWASP</option>
+  <section class="viewbar" id="viewbar" aria-label="View filters">
+    <input type="search" id="q" placeholder="Search IP, CVE, OWASP, country, technique…   press /" aria-label="Search logs" aria-keyshortcuts="/">
+    <label class="toggle on" id="impWrap" data-tip="Score 70+ = important (High), 85+ = Critical. Turn off to see every event."><input type="checkbox" id="imp" checked> Important only (score &ge; 70)</label>
+    <select id="cat" aria-label="Classification filter">
+      <option value="all">All classifications</option>
+      <option value="cve">Has a CVE</option>
+      <option value="kev">CISA KEV only</option>
+      <option value="owasp">Has an OWASP category</option>
+      <option value="net">Network / no OWASP</option>
     </select>
-    <label class="inline">Rentang waktu
-      <select id="win" aria-label="Rentang waktu">
-        <option value="300000">5 menit</option>
-        <option value="900000">15 menit</option>
-        <option value="1800000" selected>30 menit</option>
-        <option value="0">Semua</option>
+    <label class="inline">Time range
+      <select id="win" aria-label="Time range">
+        <option value="300000">5 min</option>
+        <option value="900000">15 min</option>
+        <option value="1800000" selected>30 min</option>
+        <option value="0">All</option>
       </select>
     </label>
     <button class="btn" id="resetFilters" hidden>Reset filter</button>
@@ -81,7 +81,7 @@
         <div class="map-legend">
           <span class="lg"><b>Attacks from area</b></span>
           <span class="lg"><span class="muted">few</span><span class="heat-ramp"></span><span class="muted">many</span></span>
-          <span class="lg muted">Klik hot spot untuk melihat IP penyerang</span>
+          <span class="lg muted">Click a hot spot to see attacker IPs</span>
           <span class="lg-group push">
             <span class="lg"><span class="muted">Arc color:</span></span>
             <span class="lg"><i style="background:var(--crit)"></i>Critical</span>
@@ -96,10 +96,10 @@
         <div class="card-h">
           <h2>Threat log</h2>
           <span class="note num" id="logCount"></span>
-          <span class="note">Klik atau tekan Enter pada baris untuk detail &amp; mitigasi</span>
+          <span class="note">Click a row or press Enter for details &amp; mitigation</span>
         </div>
         <div class="filters">
-          <select id="sort" aria-label="Urutkan log">
+          <select id="sort" aria-label="Sort log">
             <option value="score">Sort: priority</option>
             <option value="time">Sort: newest</option>
           </select>
@@ -109,7 +109,7 @@
           <table>
             <thead><tr>
               <th>Time</th><th data-tip="0-100 urgency score. 70+ is important, 85+ is critical. Open a row to see how it was calculated.">Priority</th><th data-tip="The address the attack came from">Source IP</th><th data-tip="Country of the source IP (hover a cell for the city)">Origin</th>
-              <th>Threat</th><th data-tip="Known, catalogued software bug being targeted. KEV = criminals are actively using it.">CVE</th><th data-tip="Which of the OWASP Top 10 web-app weakness types this is">OWASP</th><th data-tip="MITRE ATT&amp;CK technique: what the attacker is trying to do">ATT&amp;CK</th><th data-tip="Blocked = stopped. Detected = seen but not stopped. Allowed = it got through.">Result</th><th><span class="sr-only">Buka detail</span></th>
+              <th>Threat</th><th data-tip="Known, catalogued software bug being targeted. KEV = criminals are actively using it.">CVE</th><th data-tip="Which of the OWASP Top 10 web-app weakness types this is">OWASP</th><th data-tip="MITRE ATT&amp;CK technique: what the attacker is trying to do">ATT&amp;CK</th><th data-tip="Blocked = stopped. Detected = seen but not stopped. Allowed = it got through.">Result</th><th><span class="sr-only">Open details</span></th>
             </tr></thead>
             <tbody id="rows"></tbody>
           </table>
@@ -123,17 +123,17 @@
         <ol class="queue" id="queue"></ol>
       </div>
       <div class="card">
-        <div class="card-h"><h2 id="statTitle">Statistik</h2>
+        <div class="card-h"><h2 id="statTitle">Statistics</h2>
           <div class="tabs" role="tablist" aria-labelledby="statTitle">
-            <button role="tab" id="tab-spark" aria-controls="pane-spark" aria-selected="true">Per menit</button>
-            <button role="tab" id="tab-cty" aria-controls="pane-cty" aria-selected="false" tabindex="-1">Negara</button>
+            <button role="tab" id="tab-spark" aria-controls="pane-spark" aria-selected="true">Per minute</button>
+            <button role="tab" id="tab-cty" aria-controls="pane-cty" aria-selected="false" tabindex="-1">Countries</button>
             <button role="tab" id="tab-owasp" aria-controls="pane-owasp" aria-selected="false" tabindex="-1">OWASP</button>
             <button role="tab" id="tab-cve" aria-controls="pane-cve" aria-selected="false" tabindex="-1">CVE</button>
           </div>
         </div>
         <div role="tabpanel" id="pane-spark" aria-labelledby="tab-spark">
-          <div class="tab-note">Event per menit, 30 menit terakhir</div>
-          <div class="spark-wrap"><span class="spark-max num" id="sparkMax" aria-hidden="true"></span><svg id="spark" viewBox="0 0 300 96" preserveAspectRatio="none" role="img" aria-label="Event per menit"></svg></div>
+          <div class="tab-note">Events per minute, last 30 minutes</div>
+          <div class="spark-wrap"><span class="spark-max num" id="sparkMax" aria-hidden="true"></span><svg id="spark" viewBox="0 0 300 96" preserveAspectRatio="none" role="img" aria-label="Events per minute"></svg></div>
           <div class="spark-legend"><span class="lg"><span class="swatch" style="background:var(--high)"></span>Important</span><span class="lg"><span class="swatch" style="background:var(--other)"></span>Other</span></div>
         </div>
         <div role="tabpanel" id="pane-cty" aria-labelledby="tab-cty" hidden>
@@ -141,11 +141,11 @@
           <div class="bars" id="countries"></div>
         </div>
         <div role="tabpanel" id="pane-owasp" aria-labelledby="tab-owasp" hidden>
-          <div class="tab-note">Kategori OWASP Top 10 (2025) dari serangan web-app. Klik bar untuk filter.</div>
+          <div class="tab-note">OWASP Top 10 (2025) categories of web-app attacks. Click a bar to filter.</div>
           <div class="bars" id="owasp"></div>
         </div>
         <div role="tabpanel" id="pane-cve" aria-labelledby="tab-cve" hidden>
-          <div class="tab-note">CVE yang terlihat, urut dari CVSS tertinggi. Klik untuk filter.</div>
+          <div class="tab-note">CVEs seen, highest CVSS first. Click one to filter.</div>
           <div id="cves"></div>
         </div>
       </div>
@@ -158,21 +158,21 @@
 
 <dialog id="help">
   <div class="dlg">
-    <h3>Cara membaca dashboard ini</h3>
-    <div class="lead">Tiap baris di log adalah satu percobaan serangan ke jaringan kamu. CVIEM mengurutkannya, jadi kamu cukup melihat yang penting.</div>
+    <h3>How to read this dashboard</h3>
+    <div class="lead">Each row in the log is one attempted attack on your network. CVIEM ranks them, so you only need to look at the important ones.</div>
     <ol class="help-steps">
-      <li>Lihat <b>summary bar</b> dan <b>Threat level</b> untuk tahu seberapa serius situasinya sekarang.</li>
-      <li>Kerjakan <b>Priority queue</b> dari atas. Urutannya sudah dari yang paling berbahaya.</li>
-      <li>Klik serangan mana pun untuk membukanya, lalu ikuti langkah <b>Mitigasi - lakukan sekarang</b>.</li>
-      <li>Tekan <b>Block</b> untuk menghentikan penyerang, atau <b>Acknowledge</b> kalau sudah ditangani. Keduanya bisa dibatalkan.</li>
+      <li>Check the <b>summary bar</b> and <b>Threat level</b> to see how serious things are right now.</li>
+      <li>Work through the <b>Priority queue</b> from the top. It is already sorted from most to least dangerous.</li>
+      <li>Click any attack to open it, then follow the <b>Mitigation - do now</b> steps.</li>
+      <li>Press <b>Block</b> to stop the attacker, or <b>Acknowledge</b> once it has been handled. Both can be undone.</li>
     </ol>
-    <div><h4>Shortcut keyboard</h4>
+    <div><h4>Keyboard shortcuts</h4>
       <div class="shortcuts">
-        <kbd>/</kbd><span>Fokus ke kolom pencarian</span>
-        <kbd>F</kbd><span>Buka ancaman paling urgent (Show me what to fix first)</span>
-        <kbd>Enter</kbd><span>Buka baris log, item antrian, atau bar grafik yang sedang difokus</span>
-        <kbd>Esc</kbd><span>Tutup panel detail atau dialog</span>
-        <kbd>?</kbd><span>Buka bantuan ini</span>
+        <kbd>/</kbd><span>Jump to search</span>
+        <kbd>F</kbd><span>Open the most urgent threat (Show me what to fix first)</span>
+        <kbd>Enter</kbd><span>Open the focused log row, queue item or chart bar</span>
+        <kbd>Esc</kbd><span>Close the event panel or a dialog</span>
+        <kbd>?</kbd><span>Open this help</span>
       </div>
     </div>
     <div class="help-grid">
@@ -183,24 +183,24 @@
       <div><b>OWASP Top 10</b>The ten most common kinds of web-application weakness, e.g. A05 Injection. This dashboard uses the latest edition, OWASP Top 10:2025. Lower numbers are more serious and widespread.</div>
       <div><b>MITRE ATT&amp;CK</b>Describes what the attacker is trying to do, e.g. T1190 "exploit a public-facing app" or T1110 "guess passwords".</div>
       <div><b>Result</b>Blocked = your defenses stopped it. Detected = it was seen but not stopped. <b class="inline through">Allowed</b> = it got through, so check that host.</div>
-      <div><b>The map</b>The redder an area, the more attacks come from there (yellow = a few, deep red = the most). Lines fly from the attacker to your network (the blue pin, set under "Protecting"). Click a hot spot to see its attacker IPs.</div>
+      <div><b>The map</b>The redder an area, the more attacks come from there (yellow = a few, deep red = the most). Lines fly from the attacker to your network (the blue pin, set under Settings &rarr; "Protected network"). Click a hot spot to see its attacker IPs.</div>
     </div>
-    <div class="row end"><button class="btn primary" id="closeHelp">Mengerti</button></div>
+    <div class="row end"><button class="btn primary" id="closeHelp">Got it</button></div>
   </div>
 </dialog>
 
 <dialog id="ingest">
   <div class="dlg">
-    <h3>Sumber data</h3>
+    <h3>Data source</h3>
     <h4>Ingest log</h4>
-    <div class="lead">Tempel JSON array, satu objek JSON, atau NDJSON (satu event per baris). CVE yang dikenal otomatis dilengkapi CVSS, status KEV, kategori OWASP, dan mitigasi.</div>
+    <div class="lead">Paste a JSON array, a single JSON object, or NDJSON (one event per line). Known CVEs are filled in automatically with CVSS, KEV status, OWASP category and mitigation.</div>
     <textarea id="ingestText" spellcheck="false" placeholder='[{"ts":"2026-10-07T10:15:00Z","src_ip":"203.0.113.7","country":"NL","cve":"CVE-2026-20131","action":"blocked"}]'></textarea>
     <div class="row">
       <input type="file" id="ingestFile" accept=".json,.ndjson,.jsonl,.log,.txt">
       <button class="btn" id="loadSample">Load sample</button>
       <label class="inline"><input type="checkbox" id="pauseOnIngest" checked> Pause simulation</label>
     </div>
-    <h4>Live stream (WebSocket, mis. bridge Wazuh)</h4>
+    <h4>Live stream (WebSocket, e.g. a Wazuh bridge)</h4>
     <div class="row">
       <input type="url" id="wsUrl" placeholder="ws://localhost:8080">
       <button class="btn" id="wsBtn">Connect</button>
@@ -224,11 +224,11 @@ method, path, port
 From code: window.cviem.ingest(eventOrArray)</pre>
     </details>
     <div class="row danger-zone">
-      <button class="btn danger" id="clearAll">Kosongkan semua event</button>
-      <span class="note">Menghapus event, blokir, dan acknowledge dari layar. Tidak bisa dibatalkan.</span>
+      <button class="btn danger" id="clearAll">Clear all events</button>
+      <span class="note">Removes all events, blocks and acknowledgements from the screen. This cannot be undone.</span>
     </div>
     <div class="row end">
-      <button class="btn" id="closeIngest">Tutup</button>
+      <button class="btn" id="closeIngest">Close</button>
       <button class="btn primary" id="doIngest" disabled>Ingest</button>
     </div>
   </div>
@@ -236,33 +236,33 @@ From code: window.cviem.ingest(eventOrArray)</pre>
 
 <dialog id="settings" aria-labelledby="setTitle">
   <div class="dlg">
-    <h3 id="setTitle">Pengaturan</h3>
+    <h3 id="setTitle">Settings</h3>
     <div class="set-grid">
-      <div><div class="k">Tema warna</div>
-        <div class="themes" role="group" aria-label="Tema warna">
+      <div><div class="k">Color theme</div>
+        <div class="themes" role="group" aria-label="Color theme">
           <button data-theme="slate" style="--sw:linear-gradient(135deg,#11161d 50%,#4c8dff 50%)"><i></i>Slate</button>
           <button data-theme="graphite" style="--sw:linear-gradient(135deg,#171716 50%,#5b9bf0 50%)"><i></i>Graphite</button>
           <button data-theme="light" style="--sw:linear-gradient(135deg,#ffffff 50%,#2563eb 50%)"><i></i>Light</button>
         </div>
       </div>
-      <div><div class="k">Jaringan yang dilindungi</div>
-        <select id="target" aria-label="Lokasi jaringan kamu"></select>
-        <div class="hint">Titik tujuan garis serangan di peta.</div>
+      <div><div class="k">Protected network</div>
+        <select id="target" aria-label="Your network location"></select>
+        <div class="hint">Where the attack lines on the map end.</div>
       </div>
-      <div><div class="k">Kecepatan feed simulasi</div>
-        <select id="rate" aria-label="Kecepatan feed simulasi">
-          <option value="2500">Lambat</option>
+      <div><div class="k">Simulated feed speed</div>
+        <select id="rate" aria-label="Simulated feed speed">
+          <option value="2500">Slow</option>
           <option value="1200" selected>Normal</option>
-          <option value="500">Cepat</option>
+          <option value="500">Fast</option>
         </select>
       </div>
-      <div><div class="k">Gerakan &amp; suara</div>
-        <label class="inline"><input type="checkbox" id="calm"> Mode tenang: matikan garis serangan, kedipan, dan animasi angka</label>
-        <div class="hint">Berguna kalau shift panjang dan animasi mulai mengganggu fokus.</div>
-        <div class="row"><button class="btn" id="sound" aria-pressed="false">Suara alert: mati</button></div>
+      <div><div class="k">Motion &amp; sound</div>
+        <label class="inline"><input type="checkbox" id="calm"> Calm mode: turn off attack lines, blinking and other animations</label>
+        <div class="hint">Useful on long shifts, when the animation starts to get distracting.</div>
+        <div class="row"><button class="btn" id="sound" aria-pressed="false">Alert sound: off</button></div>
       </div>
     </div>
-    <div class="row end"><button class="btn primary" id="closeSettings">Selesai</button></div>
+    <div class="row end"><button class="btn primary" id="closeSettings">Done</button></div>
   </div>
 </dialog>
 

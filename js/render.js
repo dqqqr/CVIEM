@@ -70,15 +70,15 @@ function renderTable(view) {
   const total = rows.length;
   rows = rows.slice(0, 300);
   $('#logCount').textContent = `${total.toLocaleString()} of ${state.events.length.toLocaleString()} events${total > 300 ? ' · showing top 300' : ''}`;
-  $('#ipChip').innerHTML = state.f.ip ? `<span class="chip">IP ${esc(state.f.ip)} <button aria-label="Hapus filter IP" id="clearIp">${ICON.x}</button></span>` : '';
+  $('#ipChip').innerHTML = state.f.ip ? `<span class="chip">IP ${esc(state.f.ip)} <button aria-label="Remove IP filter" id="clearIp">${ICON.x}</button></span>` : '';
   if (!rows.length) {
-    const why = !state.events.length ? 'Menunggu event masuk…'
-      : 'Tidak ada event yang cocok dengan filter ini.' + (state.f.important ? '<br><button class="btn" id="showAll">Tampilkan semua skor</button>' : '<br><button class="btn" id="resetFromEmpty">Reset filter</button>');
+    const why = !state.events.length ? 'Waiting for events…'
+      : 'No events match these filters.' + (state.f.important ? '<br><button class="btn" id="showAll">Show all scores</button>' : '<br><button class="btn" id="resetFromEmpty">Reset filter</button>');
     $('#rows').innerHTML = `<tr><td colspan="10" class="empty">${why}</td></tr>`;
     return;
   }
   keepFocus($('#rows'), 'tr', () => $('#rows').innerHTML = rows.map(e => `
-    <tr data-id="${e.id}" tabindex="0" aria-label="${esc(`${e.tier} ${e.score}: ${e.name} dari ${e.ip}`)}" class="${e.id > state.lastSeenId ? 'new' : ''} ${state.selected === e.id ? 'sel' : ''}">
+    <tr data-id="${e.id}" tabindex="0" aria-label="${esc(`${e.tier} ${e.score}: ${e.name} from ${e.ip}`)}" class="${e.id > state.lastSeenId ? 'new' : ''} ${state.selected === e.id ? 'sel' : ''}">
       <td class="num muted">${hms(e.ts)}</td>
       <td>${scoreCell(e.score)} ${sevBadge(e.tier)}</td>
       <td class="mono">${esc(e.ip)}</td>
@@ -107,8 +107,8 @@ function renderQueue() {
   const top = [...groups.values()].sort((a,b) => b.max - a.max || b.last.ts - a.last.ts).slice(0, 8);
   const fb = $('#briefBtn');
   fb.disabled = !top.length;
-  fb.innerHTML = top.length ? 'Show me what to fix first <kbd>F</kbd>' : 'Antrian kosong';
-  if (!top.length) { $('#queue').innerHTML = '<li class="clear" style="--c:var(--good)">Tidak ada ancaman penting yang menunggu. Antrian bersih.</li>'; return; }
+  fb.innerHTML = top.length ? 'Show me what to fix first <kbd>F</kbd>' : 'Queue is empty';
+  if (!top.length) { $('#queue').innerHTML = '<li class="clear" style="--c:var(--good)">No important threats waiting. The queue is clear.</li>'; return; }
   keepFocus($('#queue'), 'li', () => $('#queue').innerHTML = top.map(g => {
     const e = g.last;
     return `<li data-id="${e.id}" tabindex="0" style="--c:${TIER_COLOR[tier(g.max)]}">
@@ -178,12 +178,12 @@ const DEFAULT_WIN = 1800000;
 // Tells the user exactly what the map, log and charts are showing.
 function renderScope() {
   const f = state.f, parts = [];
-  parts.push(f.important ? '<b>skor &ge; 70</b>' : 'semua skor');
+  parts.push(f.important ? '<b>score &ge; 70</b>' : 'all scores');
   if (f.cat !== 'all') parts.push(`<b>${esc($('#cat').selectedOptions[0].text)}</b>`);
-  if (f.q.trim()) parts.push(`kata kunci <b>“${esc(f.q.trim())}”</b>`);
-  parts.push(f.win ? `<b>${f.win / 60000} menit terakhir</b>` : 'semua waktu');
+  if (f.q.trim()) parts.push(`search <b>“${esc(f.q.trim())}”</b>`);
+  parts.push(f.win ? `<b>last ${f.win / 60000} minutes</b>` : 'all time');
   if (f.ip) parts.push(`IP <b>${esc(f.ip)}</b> (threat log)`);
-  $('#scopeTxt').innerHTML = `Filter berlaku untuk peta, threat log, dan grafik. Sekarang menampilkan: ${parts.join(' · ')}`;
+  $('#scopeTxt').innerHTML = `Filters apply to the map, threat log and charts. Showing: ${parts.join(' · ')}`;
   $('#resetFilters').hidden = f.important && f.cat === 'all' && !f.q.trim() && f.win === DEFAULT_WIN && !f.ip;
 }
 function resetFilters() {
@@ -231,15 +231,15 @@ function renderBrief(now, force) {
   const top = (arr, f) => { const m = new Map(); arr.forEach(e => { const k = f(e); if (k) m.set(k, (m.get(k) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1])[0]; };
   let html, color, ico;
   if (!recent.length) {
-    html = 'Tidak ada serangan dalam 5 menit terakhir. Aman.'; color = 'var(--good)'; ico = ICON.check;
+    html = 'No attacks in the last 5 minutes. All clear.'; color = 'var(--good)'; ico = ICON.check;
   } else {
     // One sentence: what needs action right now.
     const threat = top(through.length ? through : crit.length ? crit : imp, e => e.name);
-    const t = threat ? ` ${through.length ? 'Paling sering lolos' : 'Paling sering muncul'}: <b>${esc(threat[0])}</b>.` : '';
-    if (through.length) html = `<b>${through.length} serangan penting lolos</b> dari pertahanan dalam 5 menit terakhir dan belum ditangani, cek itu dulu.${t}`;
-    else if (crit.length) html = `<b>${crit.length} serangan critical</b> dalam 5 menit terakhir, semuanya tertahan.${t}`;
-    else if (imp.length) html = `Tidak ada yang critical, <b>${imp.length} serangan penting</b> sedang dipantau.`;
-    else html = 'Hanya noise latar dalam 5 menit terakhir. Aman.';
+    const t = threat ? ` ${through.length ? 'Most common one that got through' : 'Most common'}: <b>${esc(threat[0])}</b>.` : '';
+    if (through.length) html = `<b>${plural(through.length, 'important attack')} got through</b> your defenses in the last 5 minutes and ${through.length === 1 ? "hasn't" : "haven't"} been handled. Check ${through.length === 1 ? 'it' : 'those'} first.${t}`;
+    else if (crit.length) html = `<b>${plural(crit.length, 'critical attack')}</b> in the last 5 minutes, ${crit.length === 1 ? 'and it was' : 'all'} stopped.${t}`;
+    else if (imp.length) html = `Nothing critical. <b>${plural(imp.length, 'important attack')}</b> being monitored.`;
+    else html = 'Only background noise in the last 5 minutes. All clear.';
     color = through.length ? 'var(--crit)' : crit.length ? 'var(--high)' : imp.length ? 'var(--med)' : 'var(--good)';
     ico = through.length || crit.length ? ICON.alert : ICON.check;
   }
@@ -249,24 +249,24 @@ function renderBrief(now, force) {
 }
 
 function plainSummary(e) {
-  const where = [e.city, e.country].filter(Boolean).join(', ') || 'lokasi tidak diketahui';
-  const who = `Penyerang dari <b>${esc(where)}</b> (${esc(e.ip)})`;
+  const where = [e.city, e.country].filter(Boolean).join(', ') || 'an unknown location';
+  const who = `An attacker from <b>${esc(where)}</b> (${esc(e.ip)})`;
   let what;
-  if (e.cve) what = `mencoba masuk lewat <b>${esc(e.name)}</b>, bug software ${e.cvss >= 9 ? 'critical' : 'serius'} yang sudah dikenal (${esc(e.cve)}).`;
-  else if (e.tech === 'T1110') what = `mencoba <b>menebak password</b> (${esc(e.name.toLowerCase())}).`;
-  else if (e.tech === 'T1595') what = `sedang <b>memindai</b> sistem kamu untuk mencari celah (${esc(e.name.toLowerCase())}).`;
-  else what = `mencoba <b>${esc(e.name.toLowerCase())}</b> ke aplikasi web kamu.`;
-  const kev = e.kev ? ' Bug ini sedang dipakai penjahat dalam serangan nyata.' : '';
-  const out = e.action === 'allowed' ? ' <b class="through">Serangan ini TIDAK diblokir</b>, anggap target mungkin sudah disusupi.'
-    : e.action === 'blocked' ? ' Pertahanan kamu sudah <b>memblokirnya</b>. Tetap pastikan target sudah di-patch.'
-    : ' Serangan ini <b>terdeteksi tapi tidak diblokir</b>.';
+  if (e.cve) what = `is trying to get in through <b>${esc(e.name)}</b>, a known ${e.cvss >= 9 ? 'critical' : 'serious'} software bug (${esc(e.cve)}).`;
+  else if (e.tech === 'T1110') what = `is trying to <b>guess passwords</b> (${esc(e.name.toLowerCase())}).`;
+  else if (e.tech === 'T1595') what = `is <b>scanning</b> your systems for weaknesses (${esc(e.name.toLowerCase())}).`;
+  else what = `is attempting <b>${esc(e.name.toLowerCase())}</b> against your web app.`;
+  const kev = e.kev ? ' Criminals are using this bug in real attacks right now.' : '';
+  const out = e.action === 'allowed' ? ' <b class="through">This attack was NOT blocked</b>, so assume the target may be compromised.'
+    : e.action === 'blocked' ? ' Your defenses <b>blocked it</b>. Still make sure the target is patched.'
+    : ' This attack was <b>detected but not blocked</b>.';
   return `${who} ${what}${kev}${out}`;
 }
 function renderCountries(view) {
   const m = new Map();
   for (const e of view) { const r = m.get(e.country) || [e.country, 0, 0]; r[1]++; if (e.score >= IMPORTANT) r[2]++; m.set(e.country, r); }
   const rows = [...m.values()].sort((a,b) => b[1]-a[1]).slice(0, 8);
-  $('#ctyNote').textContent = `${new Set(view.map(e => e.ip)).size} IP sumber dari ${m.size} negara · ${state.f.important ? 'event penting saja' : 'semua event'}. Klik bar untuk filter.`;
+  $('#ctyNote').textContent = `${plural(new Set(view.map(e => e.ip)).size, 'source IP')} from ${plural(m.size, 'country', 'countries')} · ${state.f.important ? 'important events only' : 'all events'}. Click a bar to filter.`;
   const total = view.length;
   updateBars($('#countries'), rows, (l, v, imp) => `${l}: ${pct(v, total)}% of attacks (${v} of ${total}), ${imp} important. Click to filter.`, l => ({ country:l }), total);
 }

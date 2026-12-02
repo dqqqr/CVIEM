@@ -148,7 +148,7 @@ function infoToast(title, body) {
   showToast(`<div class="t1"><span class="sev" style="--c:var(--accent)">Surge</span></div><div class="t2">${esc(title)}</div><div class="t3">${esc(body)}</div>`, 'var(--accent)', null);
 }
 function actionToast(title, body, undo) {
-  showToast(`<div class="t1"><span class="sev" style="--c:var(--good)">Selesai</span></div><div class="t2">${esc(title)}</div><div class="t3">${esc(body)}</div>${undo ? '<button class="btn undo">Undo</button>' : ''}`, 'var(--good)', null, undo);
+  showToast(`<div class="t1"><span class="sev" style="--c:var(--good)">Done</span></div><div class="t2">${esc(title)}</div><div class="t3">${esc(body)}</div>${undo ? '<button class="btn undo">Undo</button>' : ''}`, 'var(--good)', null, undo);
 }
 // At most MAX_TOASTS show at once; older ones fold into a single "+N more" toast.
 const MAX_TOASTS = 3;

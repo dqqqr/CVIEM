@@ -38,59 +38,59 @@ function openDrawer(id, refresh) {
   const more = (k, title, hint, body) => `<details class="more" data-k="${k}"${openDetails.includes(k) ? ' open' : ''}><summary>${title}<span class="muted">${hint}</span></summary><div class="body">${body}</div></details>`;
   $('#drawer').innerHTML = `
     <div class="dr-head">
-      <div><h3 id="drTitle">${esc(e.name)}</h3><div class="dr-meta">Event #${e.id} · ${new Date(e.ts).toLocaleString()}${e.sim ? ' · simulasi' : ''}</div></div>
-      <button class="x" id="closeDrawer" aria-label="Tutup detail (Esc)">${ICON.x}</button>
+      <div><h3 id="drTitle">${esc(e.name)}</h3><div class="dr-meta">Event #${e.id} · ${new Date(e.ts).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' })} ${hms(e.ts)}${e.sim ? ' · simulated' : ''}</div></div>
+      <button class="x" id="closeDrawer" aria-label="Close details (Esc)">${ICON.x}</button>
     </div>
     <div class="score-row">
       <div class="score-big num" style="--c:${c}">${e.score}</div>
-      <div>${sevBadge(e.tier)}<div class="score-meta">${actionLabel(e)}</div><div class="score-meta note">skor prioritas / 100</div></div>
+      <div>${sevBadge(e.tier)}<div class="score-meta">${actionLabel(e)}</div><div class="score-meta note">priority score / 100</div></div>
     </div>
     <div class="dr-chips">
-      ${e.cve ? `<span class="tag mono">${esc(e.cve)}</span><span class="tag num">CVSS ${e.cvss != null ? e.cvss.toFixed(1) : 'n/a'}</span>` : '<span class="tag">Tanpa CVE</span>'}
+      ${e.cve ? `<span class="tag mono">${esc(e.cve)}</span><span class="tag num">CVSS ${e.cvss != null ? e.cvss.toFixed(1) : 'n/a'}</span>` : '<span class="tag">No CVE</span>'}
       ${e.kev ? '<span class="tag kev">CISA KEV</span>' : ''}${e.ransomware ? '<span class="tag kev">Ransomware</span>' : ''}
       ${ow ? `<span class="tag">${e.owasp}:2025 ${esc(ow.name)}</span>` : ''}${e.tech ? `<span class="tag">${esc(e.tech)}</span>` : ''}
     </div>
-    <div class="plain" style="--c:${c}"><div class="k">Ringkasan</div>${plainSummary(e)}</div>
+    <div class="plain" style="--c:${c}"><div class="k">Summary</div>${plainSummary(e)}</div>
 
-    <div class="dr-sec now" style="--c:${c}"><h4>Mitigasi - lakukan sekarang</h4><ol class="steps">${mit.now.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>
+    <div class="dr-sec now" style="--c:${c}"><h4>Mitigation - do now</h4><ol class="steps">${mit.now.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>
 
-    ${more('why', `Kenapa skornya ${e.score}?`, `${e.parts.length} faktor`, `
+    ${more('why', `Why is the score ${e.score}?`, plural(e.parts.length, 'factor'), `
       <div class="why">
         ${e.parts.map(([l, p]) => `<div class="w"><span>${esc(l)}</span><span class="t"><i${p < 0 ? ' class="neg"' : ''} style="width:${Math.abs(p)/maxPart*100}%"></i></span><span class="p num">${p < 0 ? '&minus;' : '+'}${Math.round(Math.abs(p)*10)/10}</span></div>`).join('')}
         <div class="w total"><b>Total (maks. 100)</b><span></span><b class="p num">${e.score}</b></div>
       </div>`)}
 
-    ${more('cls', 'Klasifikasi', 'CVE · OWASP · ATT&amp;CK', `
+    ${more('cls', 'Classification', 'CVE · OWASP · ATT&amp;CK', `
       <div class="cls">
         <div><div class="k">CVE</div>
           ${e.cve ? `<div class="v mono"><a href="https://nvd.nist.gov/vuln/detail/${esc(encodeURIComponent(e.cve))}" target="_blank" rel="noopener">${esc(e.cve)}</a></div>
             <div class="d">CVSS ${e.cvss != null ? e.cvss.toFixed(1) : 'n/a'}${e.kev ? ' · <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener">CISA KEV</a>' : ''}</div>`
-            : '<div class="v muted">None</div><div class="d">Deteksi berbasis perilaku</div>'}</div>
+            : '<div class="v muted">None</div><div class="d">Behavior-based detection</div>'}</div>
         <div><div class="k">OWASP Top 10</div>
           ${ow ? `<div class="v"><a href="${OWASP_URL}" target="_blank" rel="noopener">${e.owasp}:2025</a></div><div class="d">${esc(ow.name)}</div>`
-               : '<div class="v muted">N/A</div><div class="d">Bukan kategori web-app</div>'}</div>
+               : '<div class="v muted">N/A</div><div class="d">Not a web-app category</div>'}</div>
         <div><div class="k">MITRE ATT&amp;CK</div>
           ${e.tech ? `<div class="v"><a href="https://attack.mitre.org/techniques/${esc(e.tech.split('.').map(encodeURIComponent).join('/'))}/" target="_blank" rel="noopener">${esc(e.tech)}</a></div><div class="d">${esc(ATTACK[techBase] || '')}</div>`
                    : '<div class="v muted">-</div>'}</div>
       </div>`)}
 
-    ${more('src', 'Sumber serangan', esc(e.ip), `
+    ${more('src', 'Attack source', esc(e.ip), `
       <dl class="kv">
         <dt>IP address</dt><dd class="mono">${esc(e.ip)}${blocked ? ' <span class="tag kev">blocked</span>' : ''}</dd>
-        <dt>Lokasi</dt><dd>${esc([e.city, e.country].filter(Boolean).join(', ') || 'Unknown')}${e.lat != null ? ` <span class="muted num">(${e.lat.toFixed(2)}, ${e.lon.toFixed(2)})</span>` : ''}</dd>
+        <dt>Location</dt><dd>${esc([e.city, e.country].filter(Boolean).join(', ') || 'Unknown')}${e.lat != null ? ` <span class="muted num">(${e.lat.toFixed(2)}, ${e.lon.toFixed(2)})</span>` : ''}</dd>
         ${e.net ? `<dt>Network</dt><dd>${esc(e.net)}</dd>` : ''}
-        <dt>Hit dari IP ini</dt><dd class="num">${s.count || 1} · pertama terlihat ${s.first ? hms(s.first) : '-'}</dd>
+        <dt>Hits from this IP</dt><dd class="num">${s.count || 1} · first seen ${s.first ? hms(s.first) : '-'}</dd>
       </dl>`)}
 
-    ${more('what', 'Apa yang terjadi', 'request &amp; signature', `
-      <div class="desc">${esc(e.desc || 'Tidak ada deskripsi.')}</div>
+    ${more('what', 'What happened', 'request &amp; signature', `
+      <div class="desc">${esc(e.desc || 'No description.')}</div>
       ${(e.method || e.path || e.sig) ? `<div class="req mono">${esc(e.method)} ${esc(e.path)}${e.port ? ` <span class="muted">:${esc(e.port)}</span>` : ''}${e.sig ? `<div class="muted" style="margin-top:4px;font-family:var(--sans)">Signature: ${esc(e.sig)}</div>` : ''}</div>` : ''}`)}
 
-    ${mit.later.length ? more('later', 'Hardening - cegah terulang', `${mit.later.length} langkah`, `<ul class="steps">${mit.later.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`) : ''}
+    ${mit.later.length ? more('later', 'Hardening - prevent a repeat', plural(mit.later.length, 'step'), `<ul class="steps">${mit.later.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`) : ''}
 
     <div class="dr-actions">
-      <button class="btn ${blocked ? '' : 'danger'}" id="blockIp">${blocked ? 'Buka blokir ' + esc(e.ip) : 'Block ' + esc(e.ip)}</button>
-      <button class="btn" id="ackBtn">${acked ? 'Batalkan acknowledge' : 'Acknowledge'}</button>
+      <button class="btn ${blocked ? '' : 'danger'}" id="blockIp">${blocked ? 'Unblock ' + esc(e.ip) : 'Block ' + esc(e.ip)}</button>
+      <button class="btn" id="ackBtn">${acked ? 'Undo acknowledge' : 'Acknowledge'}</button>
       <button class="btn" id="ipLogs">All logs from this IP</button>
     </div>
   `;

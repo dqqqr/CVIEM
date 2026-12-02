@@ -31,10 +31,10 @@ document.addEventListener('click', ev => {
     const e = selEv, ip = e.ip;
     if (state.blocked.has(ip)) {
       state.blocked.delete(ip);
-      actionToast(`Blokir ${ip} dibuka`, 'Event baru dari IP ini tidak lagi ditandai Dropped.', () => { state.blocked.add(ip); refreshDrawer(); schedule(); });
+      actionToast(`${ip} unblocked`, 'New events from this IP are no longer marked Dropped.', () => { state.blocked.add(ip); refreshDrawer(); schedule(); });
     } else {
       state.blocked.add(ip);
-      actionToast(`IP ${ip} diblokir`, 'Event baru dari IP ini akan ditandai Dropped (blocklist).', () => { state.blocked.delete(ip); refreshDrawer(); schedule(); });
+      actionToast(`${ip} blocked`, 'New events from this IP will be marked Dropped (blocklist).', () => { state.blocked.delete(ip); refreshDrawer(); schedule(); });
     }
     openDrawer(e.id, true); return;
   }
@@ -42,10 +42,10 @@ document.addEventListener('click', ev => {
     const e = selEv, k = groupKey(e);
     if (state.acked.has(k)) {
       state.acked.delete(k);
-      actionToast('Acknowledge dibatalkan', `${e.name} kembali ke Priority queue.`, () => { state.acked.add(k); refreshDrawer(); schedule(); });
+      actionToast('Acknowledge undone', `${e.name} is back in the Priority queue.`, () => { state.acked.add(k); refreshDrawer(); schedule(); });
     } else {
       state.acked.add(k);
-      actionToast('Ditandai sudah ditangani', `${e.name} dari ${e.ip} keluar dari Priority queue.`, () => { state.acked.delete(k); refreshDrawer(); schedule(); });
+      actionToast('Marked as handled', `${e.name} from ${e.ip} was removed from the Priority queue.`, () => { state.acked.delete(k); refreshDrawer(); schedule(); });
     }
     openDrawer(e.id, true); return;
   }
@@ -76,7 +76,7 @@ $('#sort').addEventListener('change', e => { state.f.sort = e.target.value; sche
 $('#rate').addEventListener('change', e => { state.rate = +e.target.value; });
 $('#toggleSim').addEventListener('click', () => setRunning(!state.running));
 $('#clearAll').addEventListener('click', () => {
-  if (!confirm('Kosongkan semua event, blokir, dan acknowledge? Ini tidak bisa dibatalkan.')) return;
+  if (!confirm('Clear all events, blocks and acknowledgements? This cannot be undone.')) return;
   state.blocked.clear(); state.f.ip = null;
   state.events = []; state.byId.clear(); state.ips.clear(); state.acked.clear();
   markers.forEach(m => dots.removeLayer(m)); markers.clear();
@@ -133,7 +133,7 @@ $('#loadSample').addEventListener('click', () => {
 });
 $('#ingestFile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
-  $('#ingestText').value = await f.text(); syncIngestBtn(); status(`File ${f.name} dimuat (${(f.size/1024).toFixed(1)} KB)`);
+  $('#ingestText').value = await f.text(); syncIngestBtn(); status(`Loaded ${f.name} (${(f.size/1024).toFixed(1)} KB)`);
 });
 function parseLogs(text) {
   text = text.trim(); if (!text) return [];
@@ -145,11 +145,11 @@ function parseLogs(text) {
 $('#doIngest').addEventListener('click', () => {
   try {
     const list = parseLogs($('#ingestText').value);
-    if (!list.length) return status('Tidak ada event untuk di-ingest.');
+    if (!list.length) return status('No events to ingest.');
     if ($('#pauseOnIngest').checked) setRunning(false);
     const { added, widened } = ingestEvents(list), n = added.length;
-    status(`${n} event berhasil di-ingest.${widened ? ' Rentang waktu diubah ke "Semua" karena sebagian event lebih lama dari rentang sebelumnya.' : ''}`);
-    actionToast(`${n} event masuk`, widened ? 'Rentang waktu diubah ke "Semua" supaya event lama terlihat.' : 'Lihat hasilnya di threat log dan peta.');
+    status(`Ingested ${plural(n, 'event')}.${widened ? ' Time range switched to "All" because some events are older than the previous range.' : ''}`);
+    actionToast(`${plural(n, 'event')} ingested`, widened ? 'Time range switched to "All" so the older events are visible.' : 'See them in the threat log and on the map.');
   } catch (err) { status(err.message); }
 });
 let ws = null;
@@ -171,7 +171,7 @@ $('#target').value = state.target;
 $('#target').addEventListener('change', e => { state.target = e.target.value; store.set('target', state.target); placeTarget(); });
 $('#sound').addEventListener('click', () => {
   state.sound = !state.sound;
-  const b = $('#sound'); b.setAttribute('aria-pressed', state.sound); b.textContent = state.sound ? 'Suara alert: nyala' : 'Suara alert: mati';
+  const b = $('#sound'); b.setAttribute('aria-pressed', state.sound); b.textContent = state.sound ? 'Alert sound: on' : 'Alert sound: off';
   beep();
 });
 function applyCalm(on) {
@@ -235,6 +235,6 @@ seed();
 render();
 setRunning(true);
 setInterval(renderSpark, 15000);
-const tickClock = () => { $('#clock').textContent = new Date().toLocaleTimeString(); };
+const tickClock = () => { $('#clock').textContent = hms(Date.now()); };
 tickClock(); setInterval(tickClock, 1000);
 if (!store.get('seenHelp', false)) { store.set('seenHelp', true); setTimeout(() => help.showModal(), 700); }
