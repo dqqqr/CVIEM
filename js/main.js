@@ -19,7 +19,8 @@ document.addEventListener('keydown', ev => {
 });
 
 document.addEventListener('click', ev => {
-  const t = ev.target;
+  // Resolve clicks on icons/children inside a button to the button itself
+  const t = ev.target.closest('button[id]') || ev.target;
   if (t.id === 'closeDrawer') return closeDrawer();
   if (t.id === 'clearIp') { state.f.ip = null; return schedule(); }
   if (t.id === 'showAll') { state.f.important = false; $('#imp').checked = false; $('#impWrap').classList.remove('on'); flashViewbar(); return schedule(); }
