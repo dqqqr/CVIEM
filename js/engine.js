@@ -14,6 +14,8 @@ const hms = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.g
 const tier = s => s >= 85 ? 'critical' : s >= 70 ? 'high' : s >= 45 ? 'medium' : 'low';
 const plural = (n, w, p = w + 's') => `${n.toLocaleString()} ${n === 1 ? w : p}`;
 const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+// Log fields like "false" or "0" must not count as true.
+const bool = v => typeof v === 'string' ? /^(true|yes|y|1)$/i.test(v.trim()) : !!v;
 
 function randIp() {
   const bad = new Set([0,10,100,127,169,172,192,198,203,224]);
@@ -79,11 +81,11 @@ function buildEvent(r) {
     id: ++state.seq,
     ts: toTs(r.ts),
     ip,
-    name: r.name || r.signature_name || cat?.name || (cveIn ? `Exploit attempt ${cveIn}` : 'Unclassified event'),
+    name: String(r.name || r.signature_name || cat?.name || (cveIn ? `Exploit attempt ${cveIn}` : 'Unclassified event')),
     cve: cveIn || cat?.cve || null,
     cvss: num(r.cvss) ?? cat?.cvss ?? null,
-    kev: r.kev != null ? !!r.kev : !!cat?.kev,
-    ransomware: r.ransomware != null ? !!r.ransomware : !!cat?.ransomware,
+    kev: r.kev != null ? bool(r.kev) : !!cat?.kev,
+    ransomware: r.ransomware != null ? bool(r.ransomware) : !!cat?.ransomware,
     owasp: normOwasp(r.owasp) || cat?.owasp || null,
     tech: r.technique || r.tech ? String(r.technique || r.tech).toUpperCase() : (cat?.tech || null),
     sev: String(r.severity || cat?.sev || 'medium').toLowerCase(),
@@ -102,6 +104,7 @@ function buildEvent(r) {
   const known = state.ips.get(ip);
   if ((lat == null || lon == null) && known && known.lat != null) { lat = known.lat; lon = known.lon; }
   if ((lat == null || lon == null) && cc && Object.hasOwn(CENTROIDS, cc)) { lat = CENTROIDS[cc].lat + (Math.random()-.5)*2; lon = CENTROIDS[cc].lon + (Math.random()-.5)*2; }
+  if (lat == null || lon == null) lat = lon = null; // half a coordinate is no location
   ev.lat = lat; ev.lon = lon;
   ev.cc = cc || known?.cc || null;
   ev.country = r.country_name || (cc && Object.hasOwn(CENTROIDS, cc) && CENTROIDS[cc].country) || (r.country && String(r.country).length > 2 ? r.country : null) || known?.country || ev.cc || 'Unknown';

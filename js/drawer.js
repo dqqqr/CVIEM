@@ -57,7 +57,7 @@ function openDrawer(id, refresh) {
     ${more('why', `Why is the score ${e.score}?`, plural(e.parts.length, 'factor'), `
       <div class="why">
         ${e.parts.map(([l, p]) => `<div class="w"><span>${esc(l)}</span><span class="t"><i${p < 0 ? ' class="neg"' : ''} style="width:${Math.abs(p)/maxPart*100}%"></i></span><span class="p num">${p < 0 ? '&minus;' : '+'}${Math.round(Math.abs(p)*10)/10}</span></div>`).join('')}
-        <div class="w total"><b>Total (maks. 100)</b><span></span><b class="p num">${e.score}</b></div>
+        <div class="w total"><b>Total (max. 100)</b><span></span><b class="p num">${e.score}</b></div>
       </div>`)}
 
     ${more('cls', 'Classification', 'CVE · OWASP · ATT&amp;CK', `

@@ -92,6 +92,7 @@ document.querySelectorAll('.seg button[data-layer]').forEach(b => b.addEventList
   const layer = { heat, dots, arcs:arcLayer }[k];
   if (!layer) return;
   state.layers[k] ? layer.addTo(map) : map.removeLayer(layer);
+  schedule(); // repaint the layer that was just turned back on
 }));
 
 const tip = $('#tip');
