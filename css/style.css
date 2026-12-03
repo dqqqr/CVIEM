@@ -43,8 +43,8 @@
   --ease-in-out:cubic-bezier(.77,0,.175,1);
   --ease-drawer:cubic-bezier(.32,.72,0,1);
   --ease:var(--ease-out);
-  --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --sans:"Chivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Chivo Mono",ui-monospace,Consolas,monospace;
 }
 
 /* ---------- base ---------- */
@@ -208,10 +208,17 @@ tbody tr.new{animation:rowin 1.2s var(--ease)}
 td.threat{white-space:normal;min-width:180px;max-width:320px}
 .empty{padding:28px;text-align:center;color:var(--muted)}
 .empty .btn{margin-top:12px}
-.sev{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--text);padding:0 8px 0 6px;line-height:20px;border-radius:4px;
-  background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 40%,transparent)}
-.sev::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c)}
-.sev.critical{--c:var(--crit)}.sev.high{--c:var(--high)}.sev.medium{--c:var(--med)}.sev.low{--c:var(--low)}
+/* Severity readout: 4 signal-strength bars rising left to right, lit by level (--n), plus a plain mono label. */
+.sev{--n:4;--bars:linear-gradient(#000 0 0) 0 100%/3px 3px no-repeat,linear-gradient(#000 0 0) 5px 100%/3px 6px no-repeat,
+  linear-gradient(#000 0 0) 10px 100%/3px 9px no-repeat,linear-gradient(#000 0 0) 15px 100%/3px 12px no-repeat;
+  display:inline-flex;align-items:center;gap:8px;font:400 12px/20px var(--mono);color:var(--text-2);white-space:nowrap}
+.sev::before{content:"";flex:none;width:18px;height:12px;
+  background:linear-gradient(to right,var(--c) calc(var(--n) * 5px),color-mix(in srgb,var(--text) 14%,transparent) 0);
+  -webkit-mask:var(--bars);mask:var(--bars)}
+.sev.critical{--c:var(--crit);--n:4;color:var(--text);font-weight:500}
+.sev.high{--c:var(--high);--n:3;color:var(--text)}
+.sev.medium{--c:var(--med);--n:2}
+.sev.low{--c:var(--low);--n:1;color:var(--muted)}
 .score{display:inline-flex;align-items:center;gap:8px}
 .score b{font-weight:600}
 .score .bar{width:36px;height:4px;border-radius:2px;background:var(--surface-3);overflow:hidden}
